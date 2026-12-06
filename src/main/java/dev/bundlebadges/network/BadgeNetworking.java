@@ -2,6 +2,7 @@ package dev.bundlebadges.network;
 
 import dev.bundlebadges.badge.BadgeData;
 import dev.bundlebadges.badge.BadgeExchange;
+import dev.bundlebadges.badge.BadgeTarget;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -56,7 +57,7 @@ public final class BadgeNetworking {
         Slot slot = menu.getSlot(request.slotId());
         ItemStack target = slot.getItem();
         if (!slot.isActive() || slot.isFake() || !slot.allowModification(player)
-                || !BadgeData.isBundle(target) || target.getCount() != 1) {
+                || BadgeTarget.of(target).isEmpty() || target.getCount() != 1) {
             return "bundle_badges.error.invalid";
         }
         var hashOps = player.registryAccess().createSerializationContext(HashOps.CRC32C_INSTANCE);
@@ -75,7 +76,7 @@ public final class BadgeNetworking {
             return "bundle_badges.error.no_space";
         }
         BadgeExchange.Plan plan = planned.get();
-        if (!slot.mayPlace(plan.bundle())) {
+        if (!slot.mayPlace(plan.target())) {
             return "bundle_badges.error.invalid";
         }
         for (int index = 0; index < items.size(); index++) {
@@ -83,7 +84,7 @@ public final class BadgeNetworking {
                 inventory.setItem(index, plan.inventory().get(index));
             }
         }
-        slot.setByPlayer(plan.bundle(), target);
+        slot.setByPlayer(plan.target(), target);
         menu.setCarried(plan.carried());
         inventory.setChanged();
         player.resetLastActionTime();

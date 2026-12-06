@@ -2,6 +2,7 @@ package dev.bundlebadges.client;
 
 import dev.bundlebadges.BundleBadges;
 import dev.bundlebadges.badge.BadgeData;
+import dev.bundlebadges.badge.BadgeTarget;
 import dev.bundlebadges.client.config.ClientConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
@@ -16,7 +17,7 @@ public final class BundleBadgesClient implements ClientModInitializer {
         BadgeInput.initialize();
         ExtractItemDecorationsCallback.EVENT.register((graphics, font, stack, x, y) -> {
             var badge = stack.get(BadgeData.COMPONENT);
-            if (!BadgeData.isBundle(stack) || badge == null) {
+            if (BadgeTarget.of(stack).isEmpty() || badge == null) {
                 return;
             }
             var pose = graphics.pose();
@@ -31,7 +32,7 @@ public final class BundleBadgesClient implements ClientModInitializer {
         });
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             var badge = stack.get(BadgeData.COMPONENT);
-            if (BadgeData.isBundle(stack) && badge != null) {
+            if (BadgeTarget.of(stack).isPresent() && badge != null) {
                 lines.add(Component.translatable("bundle_badges.tooltip.badge", badge.create().getHoverName()));
             }
         });

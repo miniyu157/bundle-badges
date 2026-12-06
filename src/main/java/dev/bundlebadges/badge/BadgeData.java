@@ -12,7 +12,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 
@@ -48,10 +47,6 @@ public final class BadgeData {
     }
 
     public static void initialize() {
-    }
-
-    public static boolean isBundle(ItemStack stack) {
-        return stack.getItem() instanceof BundleItem;
     }
 
     public static boolean canUseAsBadge(ItemStack stack) {

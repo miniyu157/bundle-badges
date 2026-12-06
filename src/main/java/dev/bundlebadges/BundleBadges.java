@@ -1,6 +1,7 @@
 package dev.bundlebadges;
 
 import dev.bundlebadges.badge.BadgeData;
+import dev.bundlebadges.badge.ShulkerBadgeDrops;
 import dev.bundlebadges.network.BadgeNetworking;
 import net.fabricmc.api.ModInitializer;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ public final class BundleBadges implements ModInitializer {
     public void onInitialize() {
         BadgeData.initialize();
         BadgeNetworking.initialize();
+        ShulkerBadgeDrops.initialize();
         LOGGER.info("Bundle Badges initialized");
     }
 }

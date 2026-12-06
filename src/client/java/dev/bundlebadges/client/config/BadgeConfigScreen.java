@@ -24,6 +24,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     private static final Identifier MOD_ICON = Identifier.fromNamespaceAndPath("bundle_badges", "icon.png");
 
     private CycleButton<Boolean> badgeToggle;
+    private CycleButton<Boolean> shulkerToggle;
     private CycleButton<Boolean> detailsToggle;
     private Button keyButton;
     private Button resetButton;
@@ -52,14 +53,15 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
                     updateResetButton();
                 });
 
-        Button shulkerBadges = Button.builder(
-                        Component.translatable("bundle_badges.config.shulker_badges"), button -> {})
-                .width(150)
-                .tooltip(Tooltip.create(
+        shulkerToggle = CycleButton.onOffBuilder(ClientConfig.shulkerBadgesEnabled())
+                .withTooltip(value -> Tooltip.create(
                         Component.translatable("bundle_badges.config.shulker_badges.description")))
-                .build();
-        shulkerBadges.active = false;
-        list.addSmall(badgeToggle, shulkerBadges);
+                .create(0, 0, 150, 20, Component.translatable("bundle_badges.config.shulker_badges"),
+                        (button, enabled) -> {
+                            ClientConfig.setShulkerBadgesEnabled(enabled);
+                            updateResetButton();
+                        });
+        list.addSmall(badgeToggle, shulkerToggle);
 
         guideWidget = new GuideWidget(310, 36, font);
         ((TallOptionsList) list).addGuide(guideWidget);
@@ -132,15 +134,18 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
 
     private void resetDefaults() {
         ClientConfig.setBundleBadgesEnabled(true);
+        ClientConfig.setShulkerBadgesEnabled(true);
         ClientConfig.setSelectedItemDetailsEnabled(true);
         badgeToggle.setValue(true);
+        shulkerToggle.setValue(true);
         detailsToggle.setValue(true);
         updateResetButton();
     }
 
     private void updateResetButton() {
         if (resetButton != null) {
-            resetButton.active = !ClientConfig.bundleBadgesEnabled() || !ClientConfig.selectedItemDetailsEnabled();
+            resetButton.active = !ClientConfig.bundleBadgesEnabled() || !ClientConfig.shulkerBadgesEnabled()
+                    || !ClientConfig.selectedItemDetailsEnabled();
         }
     }
 

@@ -3,6 +3,7 @@ package dev.bundlebadges.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.bundlebadges.BundleBadges;
 import dev.bundlebadges.badge.BadgeData;
+import dev.bundlebadges.badge.BadgeTarget;
 import dev.bundlebadges.client.config.ClientConfig;
 import dev.bundlebadges.client.mixin.ContainerScreenAccess;
 import dev.bundlebadges.network.BadgeRequest;
@@ -101,12 +102,16 @@ public final class BadgeInput {
         }
         Slot slot = access.bundleBadges$getSlot(client.mouseHandler.getScaledXPos(client.getWindow()),
                 client.mouseHandler.getScaledYPos(client.getWindow()));
-        if (slot == null || !slot.isActive() || slot.isFake() || !BadgeData.isBundle(slot.getItem())) {
+        if (slot == null || !slot.isActive() || slot.isFake()) {
+            return false;
+        }
+        var target = BadgeTarget.of(slot.getItem());
+        if (target.isEmpty()) {
             return false;
         }
         CONSUMED_BUTTONS.add(code);
         var menu = container.getMenu();
-        if (!ClientConfig.bundleBadgesEnabled()) {
+        if (!ClientConfig.badgeEditingEnabled(target.orElseThrow())) {
             if (!menu.getCarried().isEmpty()) {
                 ScreenErrorMessage.show(Component.translatable("bundle_badges.error.disabled"));
                 return true;

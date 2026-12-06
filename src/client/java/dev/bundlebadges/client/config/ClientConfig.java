@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import dev.bundlebadges.BundleBadges;
+import dev.bundlebadges.badge.BadgeTarget;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -18,6 +19,7 @@ import java.nio.file.Path;
 public final class ClientConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static boolean bundleBadges = true;
+    private static boolean shulkerBadges = true;
     private static boolean selectedItemDetails = true;
     private static boolean saveAllowed = true;
 
@@ -30,6 +32,7 @@ public final class ClientConfig {
 
     static void load(Path path) {
         bundleBadges = true;
+        shulkerBadges = true;
         selectedItemDetails = true;
         saveAllowed = true;
         try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
@@ -39,13 +42,16 @@ public final class ClientConfig {
             }
             JsonObject config = root.getAsJsonObject();
             boolean badges = readBoolean(config, "bundleBadges");
+            boolean shulkers = readBoolean(config, "shulkerBadges");
             boolean details = readBoolean(config, "selectedItemDetails");
             bundleBadges = badges;
+            shulkerBadges = shulkers;
             selectedItemDetails = details;
         } catch (NoSuchFileException exception) {
             // A missing file uses the defaults until the first change.
         } catch (IOException | RuntimeException exception) {
             bundleBadges = true;
+            shulkerBadges = true;
             selectedItemDetails = true;
             saveAllowed = false;
             BundleBadges.LOGGER.error("Failed to load client config {}; keeping defaults and preserving the file", path, exception);
@@ -72,6 +78,22 @@ public final class ClientConfig {
         save();
     }
 
+    public static boolean shulkerBadgesEnabled() {
+        return shulkerBadges;
+    }
+
+    public static void setShulkerBadgesEnabled(boolean enabled) {
+        shulkerBadges = enabled;
+        save();
+    }
+
+    public static boolean badgeEditingEnabled(BadgeTarget target) {
+        return switch (target) {
+            case BUNDLE -> bundleBadges;
+            case SHULKER_BOX -> shulkerBadges;
+        };
+    }
+
     public static boolean selectedItemDetailsEnabled() {
         return selectedItemDetails;
     }
@@ -95,6 +117,7 @@ public final class ClientConfig {
         }
         JsonObject config = new JsonObject();
         config.addProperty("bundleBadges", bundleBadges);
+        config.addProperty("shulkerBadges", shulkerBadges);
         config.addProperty("selectedItemDetails", selectedItemDetails);
         try {
             Files.createDirectories(path.getParent());

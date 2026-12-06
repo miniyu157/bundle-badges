@@ -7,19 +7,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 
 public final class BadgeExchange {
-    public record Plan(ItemStack bundle, ItemStack carried, List<ItemStack> inventory) {
+    public record Plan(ItemStack target, ItemStack carried, List<ItemStack> inventory) {
     }
 
     private BadgeExchange() {
     }
 
-    public static Optional<Plan> plan(ItemStack bundle, ItemStack carried,
+    public static Optional<Plan> plan(ItemStack target, ItemStack carried,
                                       List<ItemStack> inventory, int excludedSlot) {
-        if (!BadgeData.isBundle(bundle) || bundle.getCount() != 1
+        if (BadgeTarget.of(target).isEmpty() || target.getCount() != 1
                 || !carried.isEmpty() && !BadgeData.canUseAsBadge(carried)) {
             return Optional.empty();
         }
-        ItemStack result = bundle.copy();
+        ItemStack result = target.copy();
         ItemStack cursor = carried.copy();
         List<ItemStack> storage = new ArrayList<>(inventory.size());
         inventory.forEach(stack -> storage.add(stack.copy()));

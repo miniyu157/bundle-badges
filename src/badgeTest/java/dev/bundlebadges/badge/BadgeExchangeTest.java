@@ -24,6 +24,7 @@ public final class BadgeExchangeTest {
 
     public static void main(String[] args) throws ReflectiveOperationException {
         initializeGame();
+        badgeTargets();
         settingAndRemoving();
         replacing();
         inventoryReturns();
@@ -31,6 +32,7 @@ public final class BadgeExchangeTest {
         metadataAndCodecs();
         contentsAndRequest();
         badgeRestrictions();
+        ShulkerBadgeTest.run();
         System.out.println("Badge exchange tests passed: " + assertions + " assertions");
     }
 
@@ -50,18 +52,56 @@ public final class BadgeExchangeTest {
         BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup).forEach(initializer -> initializer.apply());
     }
 
+    private static void badgeTargets() {
+        check(BadgeTarget.of(new ItemStack(Items.BUNDLE)).orElseThrow() == BadgeTarget.BUNDLE,
+                "Vanilla bundles are badge targets");
+        check(BadgeTarget.of(new ItemStack(Items.DYED_BUNDLE.red())).orElseThrow() == BadgeTarget.BUNDLE,
+                "Dyed vanilla bundles are badge targets");
+        check(BadgeTarget.of(new ItemStack(Items.SHULKER_BOX)).orElseThrow() == BadgeTarget.SHULKER_BOX,
+                "Undyed shulker box is a badge target");
+        for (var item : Items.DYED_SHULKER_BOX.asList()) {
+            check(BadgeTarget.of(new ItemStack(item)).orElseThrow() == BadgeTarget.SHULKER_BOX,
+                    "Every dyed vanilla shulker box is a badge target");
+        }
+        check(BadgeTarget.of(new ItemStack(Items.STONE)).isEmpty(), "Ordinary item is not a badge target");
+
+        ItemStack badge = new ItemStack(Items.DIAMOND);
+        for (var item : allShulkerItems()) {
+            ItemStack shulker = new ItemStack(item);
+            var set = plan(shulker, badge, List.of(), -1);
+            check(set.carried().isEmpty(), "Setting consumes one badge on each shulker type");
+            same(set.target().get(BadgeData.COMPONENT).create(), badge, "Shulker stores badge");
+            var removal = plan(set.target(), ItemStack.EMPTY, List.of(), -1);
+            same(removal.carried(), badge, "Shulker badge is retrievable");
+            check(removal.target().get(BadgeData.COMPONENT) == null, "Retrieving clears shulker badge");
+        }
+
+        ItemStack marked = plan(new ItemStack(Items.SHULKER_BOX), badge, List.of(), -1).target();
+        var replacement = plan(marked.copyWithCount(1), new ItemStack(Items.EMERALD), List.of(), -1);
+        same(replacement.carried(), new ItemStack(Items.DIAMOND), "Replacing shulker badge returns previous item");
+        same(replacement.target().get(BadgeData.COMPONENT).create(), new ItemStack(Items.EMERALD),
+                "Replacement badge is stored");
+    }
+
+    private static List<net.minecraft.world.item.Item> allShulkerItems() {
+        List<net.minecraft.world.item.Item> items = new ArrayList<>();
+        items.add(Items.SHULKER_BOX);
+        items.addAll(Items.DYED_SHULKER_BOX.asList());
+        return items;
+    }
+
     private static void settingAndRemoving() {
         ItemStack bundle = new ItemStack(Items.BUNDLE);
         ItemStack cursor = new ItemStack(Items.DIAMOND, 12);
         var plan = plan(bundle, cursor, List.of(), -1);
         check(plan.carried().getCount() == 11, "Setting consumes exactly one item");
-        same(plan.bundle().get(BadgeData.COMPONENT).create(), new ItemStack(Items.DIAMOND), "Stored badge");
+        same(plan.target().get(BadgeData.COMPONENT).create(), new ItemStack(Items.DIAMOND), "Stored badge");
         check(bundle.get(BadgeData.COMPONENT) == null && cursor.getCount() == 12, "Planning leaves inputs unchanged");
-        var removal = plan(plan.bundle(), ItemStack.EMPTY, List.of(), -1);
-        check(removal.bundle().get(BadgeData.COMPONENT) == null, "Removing clears component");
+        var removal = plan(plan.target(), ItemStack.EMPTY, List.of(), -1);
+        check(removal.target().get(BadgeData.COMPONENT) == null, "Removing clears component");
         same(removal.carried(), new ItemStack(Items.DIAMOND), "Removing returns badge to cursor");
         var empty = plan(bundle, ItemStack.EMPTY, List.of(), -1);
-        same(empty.bundle(), bundle, "Removing absent badge is harmless");
+        same(empty.target(), bundle, "Removing absent badge is harmless");
         check(empty.carried().isEmpty(), "Removing absent badge creates nothing");
         check(BadgeExchange.plan(new ItemStack(Items.STONE), cursor, List.of(), -1).isEmpty(), "Non-bundle refused");
     }
@@ -70,7 +110,7 @@ public final class BadgeExchangeTest {
         ItemStack bundle = badged(new ItemStack(Items.DIAMOND));
         var single = plan(bundle, new ItemStack(Items.EMERALD), List.of(), -1);
         same(single.carried(), new ItemStack(Items.DIAMOND), "Single replacement returns old badge to cursor");
-        same(single.bundle().get(BadgeData.COMPONENT).create(), new ItemStack(Items.EMERALD), "Replacement stored");
+        same(single.target().get(BadgeData.COMPONENT).create(), new ItemStack(Items.EMERALD), "Replacement stored");
         var merge = plan(bundle, new ItemStack(Items.DIAMOND, 64), List.of(), -1);
         check(merge.carried().getCount() == 64, "Matching badge merges after deducting new badge");
         ItemStack nested = badged(new ItemStack(Items.EMERALD));
@@ -139,13 +179,13 @@ public final class BadgeExchangeTest {
                 ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.STONE, 16))));
         bundle.set(DataComponents.BUNDLE_CONTENTS, contents);
         var exchange = plan(bundle, new ItemStack(Items.DIAMOND, 5), List.of(), -1);
-        check(exchange.bundle().get(DataComponents.BUNDLE_CONTENTS).equals(contents), "Bundle contents untouched");
-        check(exchange.carried().getCount() + exchange.bundle().get(BadgeData.COMPONENT).count() == 5,
+        check(exchange.target().get(DataComponents.BUNDLE_CONTENTS).equals(contents), "Bundle contents untouched");
+        check(exchange.carried().getCount() + exchange.target().get(BadgeData.COMPONENT).count() == 5,
                 "Setting conserves total marker count");
         var registry = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         var hashOps = registry.createSerializationContext(net.minecraft.util.HashOps.CRC32C_INSTANCE);
         net.minecraft.network.HashedPatchMap.HashGenerator hasher = value -> value.encodeValue(hashOps).getOrThrow().asInt();
-        var target = net.minecraft.network.HashedStack.create(exchange.bundle(), hasher);
+        var target = net.minecraft.network.HashedStack.create(exchange.target(), hasher);
         var carried = net.minecraft.network.HashedStack.create(exchange.carried(), hasher);
         var request = new BadgeRequest(1, 0, 2, 9, target, carried);
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry);
@@ -153,9 +193,9 @@ public final class BadgeExchangeTest {
             BadgeRequest.STREAM_CODEC.encode(buffer, request);
             var decoded = BadgeRequest.STREAM_CODEC.decode(buffer);
             check(decoded.equals(request), "Request network round trip");
-            check(decoded.target().matches(exchange.bundle(), hasher), "Current target digest accepted");
+            check(decoded.target().matches(exchange.target(), hasher), "Current target digest accepted");
             check(!decoded.carried().matches(new ItemStack(Items.DIAMOND, 3), hasher), "Changed cursor digest rejected");
-            ItemStack changed = exchange.bundle().copy();
+            ItemStack changed = exchange.target().copy();
             changed.remove(BadgeData.COMPONENT);
             check(!decoded.target().matches(changed, hasher), "Changed badge digest rejected");
             buffer.clear();
@@ -186,7 +226,7 @@ public final class BadgeExchangeTest {
         ItemStack original = target.copy();
         ItemStack emptyBundle = new ItemStack(Items.BUNDLE);
         check(BadgeData.canUseAsBadge(emptyBundle), "Empty bundle accepted");
-        same(plan(target, emptyBundle, List.of(), -1).bundle().get(BadgeData.COMPONENT).create(),
+        same(plan(target, emptyBundle, List.of(), -1).target().get(BadgeData.COMPONENT).create(),
                 emptyBundle, "Empty bundle can replace badge");
         ItemStack fullBundle = new ItemStack(Items.BUNDLE);
         fullBundle.set(DataComponents.BUNDLE_CONTENTS, new net.minecraft.world.item.component.BundleContents(
@@ -202,7 +242,7 @@ public final class BadgeExchangeTest {
         emptyShulker.set(DataComponents.CONTAINER,
                 net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, ItemStack.EMPTY)));
         check(BadgeData.canUseAsBadge(emptyShulker), "Empty container component accepted");
-        same(plan(target, emptyShulker, List.of(), -1).bundle().get(BadgeData.COMPONENT).create(),
+        same(plan(target, emptyShulker, List.of(), -1).target().get(BadgeData.COMPONENT).create(),
                 emptyShulker, "Empty shulker can replace badge");
         ItemStack fullShulker = emptyShulker.copy();
         fullShulker.set(DataComponents.CONTAINER,
