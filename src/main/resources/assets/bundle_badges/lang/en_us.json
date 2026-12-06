@@ -2,11 +2,16 @@
   "modmenu.summaryTranslation.bundle_badges": "Identify bundles at a glance with retrievable item badges.",
   "modmenu.descriptionTranslation.bundle_badges": "Attach retrievable item badges to vanilla and Metal Bundles, and view full enchantment and potion details in bundle previews. Both features can be toggled independently via Mod Menu.",
   "bundle_badges.config.title": "Bundle Badges Settings",
+  "bundle_badges.config.section.badges": "Badges",
+  "bundle_badges.config.section.client": "Client Enhancements",
+  "bundle_badges.config.section.controls": "Keybind and Usage",
   "bundle_badges.config.bundle_badges": "Bundle Badges",
-  "bundle_badges.config.bundle_badges.description": "When disabled, existing badges stay visible and safe, though new badges cannot be set or replaced. You can still retrieve existing ones by holding §amodifier + right-click§r with an empty cursor.",
+  "bundle_badges.config.bundle_badges.description": "When disabled, existing badges stay visible and safe, though new badges cannot be set or replaced. You can still retrieve existing ones by holding §bmodifier key§r + right-click with an empty cursor.",
   "bundle_badges.error.disabled": "Bundle badges are disabled; only empty-hand retrieval is allowed.",
   "bundle_badges.config.selected_item_details": "Bundle Preview Details (Client-only)",
   "bundle_badges.config.selected_item_details.description": "Show enchantment names, levels, and potion effects with durations for the selected item in bundle previews.",
+  "bundle_badges.config.shulker_badges": "Shulker Badges (N/A)",
+  "bundle_badges.config.shulker_badges.description": "Shulker box badges are not implemented yet. Only vanilla and Metal Bundles are supported.",
   "key.category.bundle_badges.main": "Bundle Badges",
   "key.bundle_badges.edit": "Edit Badge (Hold + Right-Click)",
   "bundle_badges.tooltip.badge": "§7Badge: %s§r",
@@ -19,5 +24,5 @@
   "bundle_badges.config.key_binding.description": "Open vanilla controls to change the Bundle Badges keybind. Mouse-button bindings are not supported.",
   "bundle_badges.config.reset_defaults": "Restore Defaults",
   "bundle_badges.config.reset_defaults.description": "Enable both Bundle Badges options without changing your keybind.",
-  "bundle_badges.config.guide": "Hold item + §b%s§r + Right-click: Set/Swap | Empty: Retrieve"
+  "bundle_badges.config.guide": "Hold item + §b%s§r + Right-click: Set/Swap §8|§r Empty: Retrieve"
 }

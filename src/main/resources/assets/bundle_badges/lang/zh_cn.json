@@ -2,11 +2,16 @@
   "modmenu.summaryTranslation.bundle_badges": "使用可取回的物品角标一眼辨识收纳袋",
   "modmenu.descriptionTranslation.bundle_badges": "为原版和 Metal Bundles 收纳袋贴上可取回的物品角标，并在收纳袋预览中查看完整的附魔与药水详情。两项功能均可在 Mod Menu 中独立开关。",
   "bundle_badges.config.title": "Bundle Badges 设置",
+  "bundle_badges.config.section.badges": "角标功能",
+  "bundle_badges.config.section.client": "客户端增强",
+  "bundle_badges.config.section.controls": "按键与操作",
   "bundle_badges.config.bundle_badges": "收纳袋角标",
-  "bundle_badges.config.bundle_badges.description": "关闭后已有角标仍会显示，不会丢失。但无法设置或替换角标，仅能空手按住 §a修饰键 + 右键§r 取回",
+  "bundle_badges.config.bundle_badges.description": "关闭后已有角标仍会显示，不会丢失。但无法设置或替换角标，仅能空手按住 §b修饰键§r + 右键取回",
   "bundle_badges.error.disabled": "角标功能已关闭，仅可空手取下已有角标",
   "bundle_badges.config.selected_item_details": "收纳袋物品详情增强 (仅客户端)",
   "bundle_badges.config.selected_item_details.description": "在收纳袋悬停预览中，为选中项显示附魔名称、等级及药水效果时长",
+  "bundle_badges.config.shulker_badges": "潜影盒角标 (暂不支持)",
+  "bundle_badges.config.shulker_badges.description": "潜影盒角标尚未实现。当前仅支持原版与 Metal Bundles 收纳袋。",
   "key.category.bundle_badges.main": "Bundle Badges 按键绑定",
   "key.bundle_badges.edit": "编辑角标 (按住并右键点击)",
   "bundle_badges.tooltip.badge": "§7角标: %s§r",
@@ -19,5 +24,5 @@
   "bundle_badges.config.key_binding.description": "打开原版按键设置以修改 Bundle Badges 的键盘快捷键。当前不支持鼠标按键绑定。",
   "bundle_badges.config.reset_defaults": "恢复默认",
   "bundle_badges.config.reset_defaults.description": "开启 Bundle Badges 的两个功能选项，不更改按键绑定。",
-  "bundle_badges.config.guide": "手持物品 + §b%s§r + 右键: 贴附/替换 | 空手: 取回"
+  "bundle_badges.config.guide": "手持物品 + §b%s§r + 右键: 贴附/替换 §8|§r 空手: 取回"
 }
