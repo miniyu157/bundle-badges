@@ -1,0 +1,248 @@
+package dev.bundlebadges.badge;
+
+import com.mojang.serialization.JsonOps;
+import dev.bundlebadges.network.BadgeRequest;
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
+import io.netty.handler.codec.EncoderException;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.TransmuteRecipe;
+
+public final class BadgeExchangeTest {
+    private static int assertions;
+
+    public static void main(String[] args) throws ReflectiveOperationException {
+        initializeGame();
+        settingAndRemoving();
+        replacing();
+        inventoryReturns();
+        fullInventory();
+        metadataAndCodecs();
+        contentsAndRequest();
+        badgeRestrictions();
+        System.out.println("Badge exchange tests passed: " + assertions + " assertions");
+    }
+
+    public static void initializeGame() throws ReflectiveOperationException {
+        SharedConstants.tryDetectVersion();
+        // Fabric normally registers mod components during bootstrap, before registries freeze.
+        var bootstrapped = Bootstrap.class.getDeclaredField("isBootstrapped");
+        bootstrapped.setAccessible(true);
+        bootstrapped.setBoolean(null, true);
+        try {
+            BadgeData.initialize();
+        } finally {
+            bootstrapped.setBoolean(null, false);
+        }
+        Bootstrap.bootStrap();
+        var lookup = net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
+        BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup).forEach(initializer -> initializer.apply());
+    }
+
+    private static void settingAndRemoving() {
+        ItemStack bundle = new ItemStack(Items.BUNDLE);
+        ItemStack cursor = new ItemStack(Items.DIAMOND, 12);
+        var plan = plan(bundle, cursor, List.of(), -1);
+        check(plan.carried().getCount() == 11, "Setting consumes exactly one item");
+        same(plan.bundle().get(BadgeData.COMPONENT).create(), new ItemStack(Items.DIAMOND), "Stored badge");
+        check(bundle.get(BadgeData.COMPONENT) == null && cursor.getCount() == 12, "Planning leaves inputs unchanged");
+        var removal = plan(plan.bundle(), ItemStack.EMPTY, List.of(), -1);
+        check(removal.bundle().get(BadgeData.COMPONENT) == null, "Removing clears component");
+        same(removal.carried(), new ItemStack(Items.DIAMOND), "Removing returns badge to cursor");
+        var empty = plan(bundle, ItemStack.EMPTY, List.of(), -1);
+        same(empty.bundle(), bundle, "Removing absent badge is harmless");
+        check(empty.carried().isEmpty(), "Removing absent badge creates nothing");
+        check(BadgeExchange.plan(new ItemStack(Items.STONE), cursor, List.of(), -1).isEmpty(), "Non-bundle refused");
+    }
+
+    private static void replacing() {
+        ItemStack bundle = badged(new ItemStack(Items.DIAMOND));
+        var single = plan(bundle, new ItemStack(Items.EMERALD), List.of(), -1);
+        same(single.carried(), new ItemStack(Items.DIAMOND), "Single replacement returns old badge to cursor");
+        same(single.bundle().get(BadgeData.COMPONENT).create(), new ItemStack(Items.EMERALD), "Replacement stored");
+        var merge = plan(bundle, new ItemStack(Items.DIAMOND, 64), List.of(), -1);
+        check(merge.carried().getCount() == 64, "Matching badge merges after deducting new badge");
+        ItemStack nested = badged(new ItemStack(Items.EMERALD));
+        check(BadgeExchange.plan(new ItemStack(Items.BUNDLE), nested, List.of(), -1).isEmpty(),
+                "An item carrying a badge cannot become a badge");
+        ItemStack legacy = badged(nested);
+        var removal = plan(legacy, ItemStack.EMPTY, List.of(), -1);
+        same(removal.carried(), nested, "Existing nested badge can still be recovered");
+    }
+
+    private static void inventoryReturns() {
+        ItemStack bundle = badged(new ItemStack(Items.DIAMOND));
+        List<ItemStack> inventory = new ArrayList<>(List.of(new ItemStack(Items.DIAMOND, 63), ItemStack.EMPTY));
+        var merged = plan(bundle, new ItemStack(Items.EMERALD, 20), inventory, -1);
+        check(merged.carried().getCount() == 19, "Multi-item cursor deducts one");
+        check(merged.inventory().get(0).getCount() == 64, "Old badge merges in inventory");
+        check(inventory.get(0).getCount() == 63, "Inventory input not mutated");
+        var empty = plan(bundle, new ItemStack(Items.EMERALD, 20), List.of(ItemStack.EMPTY), -1);
+        same(empty.inventory().get(0), new ItemStack(Items.DIAMOND), "Old badge enters empty inventory slot");
+        check(BadgeExchange.plan(bundle, new ItemStack(Items.EMERALD, 20), List.of(ItemStack.EMPTY), 0).isEmpty(),
+                "Target inventory location excluded");
+    }
+
+    private static void fullInventory() {
+        ItemStack bundle = badged(new ItemStack(Items.DIAMOND));
+        ItemStack original = bundle.copy();
+        ItemStack cursor = new ItemStack(Items.EMERALD, 32);
+        List<ItemStack> full = List.of(new ItemStack(Items.STONE, 64));
+        check(BadgeExchange.plan(bundle, cursor, full, -1).isEmpty(), "Full inventory refuses replacement");
+        same(bundle, original, "Rejected replacement preserves target");
+        check(cursor.getCount() == 32 && full.get(0).getCount() == 64, "Rejected replacement preserves cursor and inventory");
+        var single = plan(bundle, new ItemStack(Items.EMERALD), full, -1);
+        same(single.carried(), new ItemStack(Items.DIAMOND), "Full inventory still permits single-item swap");
+    }
+
+    private static void metadataAndCodecs() {
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.set(DataComponents.CUSTOM_NAME, Component.literal("Test badge"));
+        sword.set(DataComponents.DAMAGE, 17);
+        ItemStack bundle = badged(sword);
+        var removal = plan(bundle, ItemStack.EMPTY, List.of(), -1);
+        same(removal.carried(), sword, "Name and damage preserved");
+        var registry = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        var ops = registry.createSerializationContext(JsonOps.INSTANCE);
+        var template = bundle.get(BadgeData.COMPONENT);
+        var encoded = BadgeData.CODEC.encodeStart(ops, template).getOrThrow();
+        same(BadgeData.CODEC.parse(ops, encoded).getOrThrow().create(), sword, "Persistent codec round trip");
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry);
+        try {
+            BadgeData.STREAM_CODEC.encode(buffer, template);
+            same(BadgeData.STREAM_CODEC.decode(buffer).create(), sword, "Network codec round trip");
+        } finally {
+            buffer.release();
+        }
+        check(BadgeData.CODEC.encodeStart(ops, template.withCount(2)).error().isPresent(), "Persistent codec rejects count two");
+        ItemStack upgraded = TransmuteRecipe.createWithOriginalComponents(
+                ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.DYED_BUNDLE.red())), bundle);
+        same(upgraded.get(BadgeData.COMPONENT).create(), sword, "Transmute recipe preserves badge");
+        var whole = ItemStack.CODEC.encodeStart(ops, bundle).getOrThrow();
+        same(ItemStack.CODEC.parse(ops, whole).getOrThrow(), bundle, "Complete bundle serialization retains badge");
+    }
+
+    private static void contentsAndRequest() {
+        ItemStack bundle = new ItemStack(Items.BUNDLE);
+        var contents = new net.minecraft.world.item.component.BundleContents(List.of(
+                ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.STONE, 16))));
+        bundle.set(DataComponents.BUNDLE_CONTENTS, contents);
+        var exchange = plan(bundle, new ItemStack(Items.DIAMOND, 5), List.of(), -1);
+        check(exchange.bundle().get(DataComponents.BUNDLE_CONTENTS).equals(contents), "Bundle contents untouched");
+        check(exchange.carried().getCount() + exchange.bundle().get(BadgeData.COMPONENT).count() == 5,
+                "Setting conserves total marker count");
+        var registry = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        var hashOps = registry.createSerializationContext(net.minecraft.util.HashOps.CRC32C_INSTANCE);
+        net.minecraft.network.HashedPatchMap.HashGenerator hasher = value -> value.encodeValue(hashOps).getOrThrow().asInt();
+        var target = net.minecraft.network.HashedStack.create(exchange.bundle(), hasher);
+        var carried = net.minecraft.network.HashedStack.create(exchange.carried(), hasher);
+        var request = new BadgeRequest(1, 0, 2, 9, target, carried);
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry);
+        try {
+            BadgeRequest.STREAM_CODEC.encode(buffer, request);
+            var decoded = BadgeRequest.STREAM_CODEC.decode(buffer);
+            check(decoded.equals(request), "Request network round trip");
+            check(decoded.target().matches(exchange.bundle(), hasher), "Current target digest accepted");
+            check(!decoded.carried().matches(new ItemStack(Items.DIAMOND, 3), hasher), "Changed cursor digest rejected");
+            ItemStack changed = exchange.bundle().copy();
+            changed.remove(BadgeData.COMPONENT);
+            check(!decoded.target().matches(changed, hasher), "Changed badge digest rejected");
+            buffer.clear();
+            ItemStackTemplate invalid = ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.DIAMOND, 2));
+            boolean rejected = false;
+            try {
+                BadgeData.STREAM_CODEC.encode(buffer, invalid);
+            } catch (EncoderException expected) {
+                rejected = true;
+            }
+            check(rejected, "Network encoding rejects invalid badge count");
+            buffer.clear();
+            ItemStackTemplate.STREAM_CODEC.encode(buffer, invalid);
+            rejected = false;
+            try {
+                BadgeData.STREAM_CODEC.decode(buffer);
+            } catch (DecoderException expected) {
+                rejected = true;
+            }
+            check(rejected, "Network decoding rejects invalid badge count");
+        } finally {
+            buffer.release();
+        }
+    }
+
+    private static void badgeRestrictions() {
+        ItemStack target = badged(new ItemStack(Items.DIAMOND));
+        ItemStack original = target.copy();
+        ItemStack emptyBundle = new ItemStack(Items.BUNDLE);
+        check(BadgeData.canUseAsBadge(emptyBundle), "Empty bundle accepted");
+        same(plan(target, emptyBundle, List.of(), -1).bundle().get(BadgeData.COMPONENT).create(),
+                emptyBundle, "Empty bundle can replace badge");
+        ItemStack fullBundle = new ItemStack(Items.BUNDLE);
+        fullBundle.set(DataComponents.BUNDLE_CONTENTS, new net.minecraft.world.item.component.BundleContents(
+                List.of(ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.STONE)))));
+        ItemStack fullBundleBefore = fullBundle.copy();
+        check(!BadgeData.canUseAsBadge(fullBundle), "Non-empty bundle rejected");
+        check(BadgeExchange.plan(target, fullBundle, List.of(ItemStack.EMPTY), -1).isEmpty(),
+                "Non-empty bundle rejected before exchange");
+        same(fullBundle, fullBundleBefore, "Rejected container retains contents");
+        same(target, original, "Rejected container leaves previous badge untouched");
+        ItemStack emptyShulker = new ItemStack(Items.SHULKER_BOX);
+        check(BadgeData.canUseAsBadge(emptyShulker), "Empty shulker accepted");
+        emptyShulker.set(DataComponents.CONTAINER,
+                net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, ItemStack.EMPTY)));
+        check(BadgeData.canUseAsBadge(emptyShulker), "Empty container component accepted");
+        same(plan(target, emptyShulker, List.of(), -1).bundle().get(BadgeData.COMPONENT).create(),
+                emptyShulker, "Empty shulker can replace badge");
+        ItemStack fullShulker = emptyShulker.copy();
+        fullShulker.set(DataComponents.CONTAINER,
+                net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, new ItemStack(Items.STONE))));
+        check(!BadgeData.canUseAsBadge(fullShulker), "Occupied non-first container slot rejected");
+        check(BadgeExchange.plan(target, fullShulker, List.of(ItemStack.EMPTY), -1).isEmpty(),
+                "Non-empty shulker rejected before exchange");
+        ItemStack legacy = badged(fullShulker);
+        same(plan(legacy, ItemStack.EMPTY, List.of(), -1).carried(), fullShulker,
+                "Existing non-empty container badge can be recovered");
+        ItemStack markedItem = new ItemStack(Items.STONE);
+        markedItem.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.DIAMOND)));
+        check(!BadgeData.canUseAsBadge(markedItem), "Badge component rejected on any item type");
+        ItemStack stacked = target.copyWithCount(2);
+        check(BadgeExchange.plan(stacked, new ItemStack(Items.EMERALD), List.of(), -1).isEmpty(),
+                "Stacked target cannot be assigned a badge");
+        check(BadgeExchange.plan(stacked, ItemStack.EMPTY, List.of(), -1).isEmpty(),
+                "Stacked target cannot return a badge");
+        check(stacked.getCount() == 2 && ItemStack.matches(stacked.get(BadgeData.COMPONENT).create(), new ItemStack(Items.DIAMOND)),
+                "Rejected stacked target is unchanged");
+    }
+
+    private static ItemStack badged(ItemStack badge) {
+        ItemStack bundle = new ItemStack(Items.BUNDLE);
+        bundle.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(badge, 1));
+        return bundle;
+    }
+
+    private static BadgeExchange.Plan plan(ItemStack bundle, ItemStack cursor, List<ItemStack> inventory, int excluded) {
+        return BadgeExchange.plan(bundle, cursor, inventory, excluded).orElseThrow(() -> new AssertionError("Expected successful exchange"));
+    }
+
+    private static void same(ItemStack actual, ItemStack expected, String message) {
+        check(ItemStack.matches(actual, expected), message);
+    }
+
+    private static void check(boolean value, String message) {
+        assertions++;
+        if (!value) {
+            throw new AssertionError(message);
+        }
+    }
+}

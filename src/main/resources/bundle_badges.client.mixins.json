@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "dev.bundlebadges.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ContainerScreenAccess",
+    "MouseHandlerMixin",
+    "BundlePreviewMixin",
+    "ItemInteractionsPreviewMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

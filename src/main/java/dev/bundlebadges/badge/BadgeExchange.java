@@ -1,0 +1,65 @@
+package dev.bundlebadges.badge;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+
+public final class BadgeExchange {
+    public record Plan(ItemStack bundle, ItemStack carried, List<ItemStack> inventory) {
+    }
+
+    private BadgeExchange() {
+    }
+
+    public static Optional<Plan> plan(ItemStack bundle, ItemStack carried,
+                                      List<ItemStack> inventory, int excludedSlot) {
+        if (!BadgeData.isBundle(bundle) || bundle.getCount() != 1
+                || !carried.isEmpty() && !BadgeData.canUseAsBadge(carried)) {
+            return Optional.empty();
+        }
+        ItemStack result = bundle.copy();
+        ItemStack cursor = carried.copy();
+        List<ItemStack> storage = new ArrayList<>(inventory.size());
+        inventory.forEach(stack -> storage.add(stack.copy()));
+        ItemStackTemplate previous = result.remove(BadgeData.COMPONENT);
+        if (!cursor.isEmpty()) {
+            result.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(cursor, 1));
+            cursor.shrink(1);
+        }
+        if (previous != null) {
+            ItemStack returned = previous.create();
+            if (cursor.isEmpty()) {
+                cursor = returned;
+            } else if (ItemStack.isSameItemSameComponents(cursor, returned)
+                    && cursor.getCount() < cursor.getMaxStackSize()) {
+                cursor.grow(1);
+            } else if (!returnToInventory(storage, returned, excludedSlot)) {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(new Plan(result, cursor, List.copyOf(storage)));
+    }
+
+    private static boolean returnToInventory(List<ItemStack> inventory, ItemStack returned, int excludedSlot) {
+        for (int index = 0; index < inventory.size(); index++) {
+            if (index == excludedSlot) {
+                continue;
+            }
+            ItemStack stack = inventory.get(index);
+            if (ItemStack.isSameItemSameComponents(stack, returned)
+                    && stack.getCount() < stack.getMaxStackSize()) {
+                stack.grow(1);
+                return true;
+            }
+        }
+        for (int index = 0; index < inventory.size(); index++) {
+            if (index != excludedSlot && inventory.get(index).isEmpty()) {
+                inventory.set(index, returned);
+                return true;
+            }
+        }
+        return false;
+    }
+}

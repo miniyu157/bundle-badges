@@ -1,0 +1,23 @@
+{
+  "modmenu.summaryTranslation.bundle_badges": "Identify bundles at a glance with retrievable item badges.",
+  "modmenu.descriptionTranslation.bundle_badges": "Attach retrievable item badges to vanilla and Metal Bundles, and view full enchantment and potion details in bundle previews. Both features can be toggled independently via Mod Menu.",
+  "bundle_badges.config.title": "Bundle Badges Settings",
+  "bundle_badges.config.bundle_badges": "Bundle Badges",
+  "bundle_badges.config.bundle_badges.description": "When disabled, existing badges stay visible and safe, though new badges cannot be set or replaced. You can still retrieve existing ones by holding §amodifier + right-click§r with an empty cursor.",
+  "bundle_badges.error.disabled": "Bundle badges are disabled; only empty-hand retrieval is allowed.",
+  "bundle_badges.config.selected_item_details": "Bundle Preview Details (Client-only)",
+  "bundle_badges.config.selected_item_details.description": "Show enchantment names, levels, and potion effects with durations for the selected item in bundle previews.",
+  "key.category.bundle_badges.main": "Bundle Badges",
+  "key.bundle_badges.edit": "Edit Badge (Hold + Right-Click)",
+  "bundle_badges.tooltip.badge": "§7Badge: %s§r",
+  "bundle_badges.error.invalid_badge": "Non-empty containers and items with a badge cannot be used as badges.",
+  "bundle_badges.error.no_space": "Not enough inventory space to return the previous badge.",
+  "bundle_badges.error.stale": "Inventory changed. Please try again.",
+  "bundle_badges.error.invalid": "Cannot edit bundle badge in this slot.",
+  "bundle_badges.error.unsupported": "Badge editing requires Bundle Badges on the server and Survival or Adventure mode.",
+  "bundle_badges.config.key_binding": "Edit Badge Key: §b%s",
+  "bundle_badges.config.key_binding.description": "Open vanilla controls to change the Bundle Badges keybind. Mouse-button bindings are not supported.",
+  "bundle_badges.config.reset_defaults": "Restore Defaults",
+  "bundle_badges.config.reset_defaults.description": "Enable both Bundle Badges options without changing your keybind.",
+  "bundle_badges.config.guide": "Hold item + §b%s§r + Right-click: Set/Swap | Empty: Retrieve"
+}

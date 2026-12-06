@@ -1,0 +1,180 @@
+package dev.bundlebadges.client.config;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.OptionsList;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.OptionsSubScreen;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+public final class BadgeConfigScreen extends OptionsSubScreen {
+    private static final String EDIT_BADGE_KEY = "key.bundle_badges.edit";
+    private static final Identifier MOD_ICON = Identifier.fromNamespaceAndPath("bundle_badges", "icon.png");
+
+    private CycleButton<Boolean> badgeToggle;
+    private CycleButton<Boolean> detailsToggle;
+    private Button keyButton;
+    private Button resetButton;
+    private GuideWidget guideWidget;
+
+    public BadgeConfigScreen(Screen parent) {
+        super(parent, Minecraft.getInstance().options, Component.translatable("bundle_badges.config.title"));
+    }
+
+    @Override
+    protected void addContents() {
+        list = (TallOptionsList) layout.addToContents(new TallOptionsList(minecraft, width, this));
+        addOptions();
+    }
+
+    @Override
+    protected void addOptions() {
+        Component badgesName = Component.translatable("bundle_badges.config.bundle_badges");
+        badgeToggle = CycleButton.onOffBuilder(ClientConfig.bundleBadgesEnabled())
+                .withTooltip(value -> Tooltip.create(
+                        Component.translatable("bundle_badges.config.bundle_badges.description")))
+                .create(0, 0, 310, 20, badgesName, (button, enabled) -> {
+                    ClientConfig.setBundleBadgesEnabled(enabled);
+                    updateResetButton();
+                });
+        list.addBig(badgeToggle);
+
+        Component detailsName = Component.translatable("bundle_badges.config.selected_item_details");
+        detailsToggle = CycleButton.onOffBuilder(ClientConfig.selectedItemDetailsEnabled())
+                .withTooltip(value -> Tooltip.create(
+                        Component.translatable("bundle_badges.config.selected_item_details.description")))
+                .create(0, 0, 310, 20, detailsName, (button, enabled) -> {
+                    ClientConfig.setSelectedItemDetailsEnabled(enabled);
+                    updateResetButton();
+                });
+        list.addBig(detailsToggle);
+
+        keyButton = Button.builder(keyBindingLabel(), button ->
+                        minecraft.gui.setScreen(new KeyBindsScreen(this, options)))
+                .width(310)
+                .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.key_binding.description")))
+                .build();
+        list.addBig(keyButton);
+
+        guideWidget = new GuideWidget(310, 40, font);
+        ((TallOptionsList) list).addBigTall(guideWidget);
+    }
+
+    @Override
+    protected void addFooter() {
+        LinearLayout footer = layout.addToFooter(LinearLayout.horizontal().spacing(8));
+        resetButton = Button.builder(Component.translatable("bundle_badges.config.reset_defaults"), button -> resetDefaults())
+                .width(150)
+                .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.reset_defaults.description")))
+                .build();
+        footer.addChild(resetButton);
+        footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).width(150).build());
+        updateResetButton();
+    }
+
+    @Override
+    protected void repositionElements() {
+        super.repositionElements();
+        if (keyButton != null) {
+            keyButton.setMessage(keyBindingLabel());
+        }
+        if (guideWidget != null) {
+            guideWidget.updateMessage(guideMessage());
+        }
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.gui.setScreen(lastScreen);
+    }
+
+    private Component keyBindingLabel() {
+        KeyMapping mapping = KeyMapping.get(EDIT_BADGE_KEY);
+        Component keyName = mapping != null
+                ? mapping.getTranslatedKeyMessage()
+                : Component.translatable("key.keyboard.unknown");
+        return Component.translatable("bundle_badges.config.key_binding", keyName);
+    }
+
+    private Component guideMessage() {
+        KeyMapping mapping = KeyMapping.get(EDIT_BADGE_KEY);
+        Component keyName = mapping != null
+                ? mapping.getTranslatedKeyMessage()
+                : Component.translatable("key.keyboard.unknown");
+        return Component.translatable("bundle_badges.config.guide", keyName);
+    }
+
+    private void resetDefaults() {
+        ClientConfig.setBundleBadgesEnabled(true);
+        ClientConfig.setSelectedItemDetailsEnabled(true);
+        badgeToggle.setValue(true);
+        detailsToggle.setValue(true);
+        updateResetButton();
+    }
+
+    private void updateResetButton() {
+        if (resetButton != null) {
+            resetButton.active = !ClientConfig.bundleBadgesEnabled() || !ClientConfig.selectedItemDetailsEnabled();
+        }
+    }
+
+    private static final class TallOptionsList extends OptionsList {
+        private final OptionsSubScreen owner;
+
+        private TallOptionsList(Minecraft minecraft, int width, OptionsSubScreen owner) {
+            super(minecraft, width, owner);
+            this.owner = owner;
+        }
+
+        private void addBigTall(AbstractWidget widget) {
+            addEntry(OptionsList.Entry.big(widget, owner), 44);
+        }
+    }
+
+    private static final class GuideWidget extends AbstractWidget {
+        private final Font font;
+
+        private GuideWidget(int width, int height, Font font) {
+            super(0, 0, width, height, Component.empty());
+            this.font = font;
+            this.active = false;
+        }
+
+        private void updateMessage(Component message) {
+            setMessage(message);
+        }
+
+        @Override
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+            int iconX = getX() + 4;
+            int iconY = getY() + (getHeight() - 32) / 2;
+            graphics.blit(RenderPipelines.GUI_TEXTURED, MOD_ICON, iconX, iconY, 0.0f, 0.0f,
+                    32, 32, 32, 32);
+            int textX = iconX + 40;
+            int textWidth = Math.max(1, getX() + getWidth() - textX);
+            int lineHeight = font.lineHeight;
+            var lines = font.split(getMessage(), textWidth);
+            int textY = getY() + Math.max(0, (getHeight() - lines.size() * lineHeight) / 2);
+            for (var line : lines) {
+                graphics.text(font, line, textX, textY, 0xFFFFFFFF, false);
+                textY += lineHeight;
+            }
+        }
+
+        @Override
+        protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput narration) {
+            defaultButtonNarrationText(narration);
+        }
+    }
+}

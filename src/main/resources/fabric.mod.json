@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "bundle_badges",
+  "version": "${version}",
+  "name": "Bundle Badges",
+  "authors": [
+    "Yumeka <miniyu157@163.com>"
+  ],
+  "contact": {
+    "homepage": "https://modrinth.com/mod/bundle-badges",
+    "sources": "https://github.com/miniyu157/bundle-badges",
+    "issues": "https://github.com/miniyu157/bundle-badges/issues"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.modrinth": "https://modrinth.com/mod/bundle-badges"
+      },
+      "update_checker": true
+    }
+  },
+  "icon": "assets/bundle_badges/icon.png",
+  "description": "Attach retrievable item badges to vanilla and Metal Bundles, and view full enchantment and potion details in bundle previews. Both features can be toggled independently via Mod Menu.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.bundlebadges.BundleBadges"
+    ],
+    "client": [
+      "dev.bundlebadges.client.BundleBadgesClient"
+    ],
+    "modmenu": [
+      "dev.bundlebadges.client.config.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "bundle_badges.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.166.2+26.3"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}
