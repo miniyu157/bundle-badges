@@ -1,6 +1,6 @@
 {
-  "modmenu.summaryTranslation.bundle_badges": "Identify bundles at a glance with retrievable item badges.",
-  "modmenu.descriptionTranslation.bundle_badges": "Attach retrievable item badges to vanilla and Metal Bundles, sort bundle contents with a rebindable key, and view full enchantment and potion details in bundle previews. Features can be toggled independently via Mod Menu.",
+  "modmenu.summaryTranslation.bundle_badges": "Identify bundles and shulker boxes at a glance with retrievable item badges.",
+  "modmenu.descriptionTranslation.bundle_badges": "Attach retrievable item badges to bundles (including Metal Bundles) and vanilla shulker boxes, sort bundle contents with a rebindable key, and view full enchantment and potion details in bundle previews. Features can be toggled independently via Mod Menu.",
   "key.category.bundle_badges.main": "Bundle Badges",
   "key.bundle_badges.edit": "Edit Badge (Hold + Right-Click)",
   "key.bundle_badges.sort": "Sort Bundle (Hover)",
