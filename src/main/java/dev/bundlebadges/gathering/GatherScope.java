@@ -1,5 +1,6 @@
 package dev.bundlebadges.gathering;
 
+import dev.bundlebadges.compat.TravelersBackpackCompat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -78,7 +79,7 @@ public final class GatherScope {
         if (isStorageMenu(menu)) {
             return Optional.of(slot -> slot.container == container);
         }
-        return Optional.empty();
+        return TravelersBackpackCompat.storageSources(menu, bundleSlot);
     }
 
     private static boolean isStorageMenu(AbstractContainerMenu menu) {
