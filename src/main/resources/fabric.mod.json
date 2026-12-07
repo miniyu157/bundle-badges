@@ -20,7 +20,7 @@
     }
   },
   "icon": "assets/bundle_badges/icon.png",
-  "description": "Attach retrievable item badges to bundles (including Metal Bundles) and vanilla shulker boxes, sort bundle contents or gather matching items into bundles with rebindable keys, and view full enchantment and potion details in bundle previews. Features can be toggled independently via Mod Menu.",
+  "description": "Attach retrievable item badges to bundles (including Metal Bundles) and vanilla shulker boxes, plus extra enhancements:\n• Sort & Gather: Hover and press a key to sort bundle contents or gather matching items.\n• Better Hover Previews: View enchantment levels and potion durations on hovered items (client-only).\n\nEvery feature can be toggled independently in Mod Menu.",
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
