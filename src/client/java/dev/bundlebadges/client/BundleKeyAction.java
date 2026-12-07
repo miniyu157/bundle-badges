@@ -4,7 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
-import java.util.function.Predicate;
+import java.util.function.Function;
+import java.util.function.IntFunction;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
@@ -12,38 +13,32 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import net.minecraft.network.HashedStack;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-/** A rebindable key that asks the server to modify the bundle under the cursor. */
+/** A rebindable key that asks the server to modify the bundle on or under the cursor. */
 final class BundleKeyAction {
-    @FunctionalInterface
-    interface RequestFactory {
-        CustomPacketPayload create(int requestId, int containerId, int stateId, int slotId, HashedStack target);
+    /** The screen a key press acts in, and the request it sends there. */
+    record Target(Screen screen, IntFunction<CustomPacketPayload> request) {
     }
 
     private final KeyMapping key;
     private final BooleanSupplier enabled;
-    private final Predicate<HoveredSlot> accepts;
-    private final CustomPacketPayload.Type<?> requestType;
-    private final RequestFactory requests;
+    private final Function<Minecraft, Target> targets;
     private final Set<Integer> consumedMouseButtons = new HashSet<>();
     private final PendingRequest pending = new PendingRequest();
     // Repeats and the release of a key press that triggered the action are consumed along with the press.
     private InputConstants.Key latchedKey;
     private Screen latchedScreen;
 
-    BundleKeyAction(KeyMapping key, BooleanSupplier enabled, Predicate<HoveredSlot> accepts,
-                    CustomPacketPayload.Type<?> requestType, RequestFactory requests) {
+    /** {@code targets} returns null when the key should be left to the game. */
+    BundleKeyAction(KeyMapping key, BooleanSupplier enabled, Function<Minecraft, Target> targets) {
         this.key = key;
         this.enabled = enabled;
-        this.accepts = accepts;
-        this.requestType = requestType;
-        this.requests = requests;
+        this.targets = targets;
     }
 
-    void complete(int requestId, String error) {
-        pending.complete(requestId, error);
+    void complete(int requestId, String message) {
+        pending.complete(requestId, message);
     }
 
     void tick(Minecraft client) {
@@ -84,13 +79,13 @@ final class BundleKeyAction {
         if (action != InputConstants.PRESS) {
             return false;
         }
-        HoveredSlot target = findTarget(client);
+        Target target = findTarget(client);
         if (target == null) {
             return false;
         }
         latchedKey = pressed;
         latchedScreen = target.screen();
-        send(client, target);
+        send(target);
         return true;
     }
 
@@ -110,35 +105,28 @@ final class BundleKeyAction {
         if (bound.getType() != InputConstants.Type.MOUSE || bound.getValue() != code) {
             return false;
         }
-        HoveredSlot target = findTarget(client);
+        Target target = findTarget(client);
         if (target == null) {
             return false;
         }
         consumedMouseButtons.add(code);
-        send(client, target);
+        send(target);
         return true;
     }
 
-    private HoveredSlot findTarget(Minecraft client) {
+    private Target findTarget(Minecraft client) {
         Screen screen = client.gui.screen();
         if (!enabled.getAsBoolean() || screen != null && screen.isInputCaptured()) {
             return null;
         }
-        HoveredSlot hovered = HoveredSlot.find(client);
-        if (hovered == null || !accepts.test(hovered) || !ClientPlayNetworking.canSend(requestType)) {
-            return null;
-        }
-        return hovered;
+        return targets.apply(client);
     }
 
-    private void send(Minecraft client, HoveredSlot target) {
+    private void send(Target target) {
         if (pending.isPending()) {
             return;
         }
-        var menu = target.menu();
-        int requestId = pending.start(target.screen());
-        ClientPlayNetworking.send(requests.create(requestId, menu.containerId, menu.getStateId(), target.slotId(),
-                HashedStack.create(target.slot().getItem(), client.getConnection().decoratedHashOpsGenenerator())));
+        ClientPlayNetworking.send(target.request().apply(pending.start(target.screen())));
     }
 
     private void releaseLatch() {

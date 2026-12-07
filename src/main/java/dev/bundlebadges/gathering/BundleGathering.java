@@ -17,6 +17,8 @@ import org.apache.commons.lang3.math.Fraction;
 public final class BundleGathering {
     public enum Outcome {
         GATHERED,
+        /** Some matching items were gathered, but the bundle filled up before taking them all. */
+        FILLED,
         NOTHING_MATCHED,
         BUNDLE_FULL
     }
@@ -46,6 +48,7 @@ public final class BundleGathering {
         Fraction free = maxWeight.subtract(used);
         List<ItemStack> remaining = new ArrayList<>(sources.size());
         boolean matched = false;
+        boolean leftBehind = false;
         int moved = 0;
         for (ItemStack source : sources) {
             ItemStack rest = source.copy();
@@ -63,6 +66,7 @@ public final class BundleGathering {
                 rest.shrink(fit);
                 moved += fit;
             }
+            leftBehind |= !rest.isEmpty();
         }
         if (moved == 0) {
             Outcome outcome = matched ? Outcome.BUNDLE_FULL : Outcome.NOTHING_MATCHED;
@@ -72,7 +76,8 @@ public final class BundleGathering {
         for (Group group : groups.values()) {
             BundleStacks.addInStacks(entries, group.prototype, group.count);
         }
-        return Optional.of(new Plan(Outcome.GATHERED, new BundleContents(List.copyOf(entries)), List.copyOf(remaining)));
+        Outcome outcome = leftBehind ? Outcome.FILLED : Outcome.GATHERED;
+        return Optional.of(new Plan(outcome, new BundleContents(List.copyOf(entries)), List.copyOf(remaining)));
     }
 
     // Measured through BundleContents so that vanilla's special weights for nested bundles and beehives apply.

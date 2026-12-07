@@ -5,6 +5,7 @@ import static dev.bundlebadges.test.TestSupport.same;
 
 import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.network.BundleGatherRequest;
+import dev.bundlebadges.network.CarriedBundleGatherRequest;
 import io.netty.buffer.Unpooled;
 import java.util.Arrays;
 import java.util.List;
@@ -55,7 +56,7 @@ public final class BundleGatheringTest {
 
     private static void partialCapacity() {
         var plan = plan(contents(new ItemStack(Items.STONE, 60)), Fraction.ONE, List.of(new ItemStack(Items.STONE, 10)));
-        check(plan.outcome() == BundleGathering.Outcome.GATHERED, "Partial gathering succeeds");
+        check(plan.outcome() == BundleGathering.Outcome.FILLED, "Gathering reports items left behind by a full bundle");
         check(plan.remaining().getFirst().getCount() == 6, "Items beyond capacity stay in the source");
         check(BundleStacks.totalCount(plan.contents()) == 64, "Bundle is filled to capacity");
     }
@@ -99,6 +100,7 @@ public final class BundleGatheringTest {
         check(items.size() == 2 && items.get(0).count() == 16 && items.get(1).count() == 2,
                 "Totals beyond one stack are split at the max stack size");
         check(plan.remaining().getFirst().isEmpty(), "Larger capacity accepts items beyond vanilla capacity");
+        check(plan.outcome() == BundleGathering.Outcome.GATHERED, "Gathering every match reports no leftovers");
     }
 
     private static void nestedAndUnstackableWeights() {
@@ -110,6 +112,7 @@ public final class BundleGatheringTest {
                 List.of(new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_SWORD)));
         check(swords.remaining().get(0).isEmpty() && swords.remaining().get(1).getCount() == 1,
                 "An unstackable item fills a whole unit of capacity");
+        check(swords.outcome() == BundleGathering.Outcome.FILLED, "A match left behind is reported");
     }
 
     private static void noMatches() {
@@ -125,10 +128,10 @@ public final class BundleGatheringTest {
     private static void inventoryScope() {
         check(GatherScope.firstInventorySource(0).orElse(-1) == 0
                         && GatherScope.firstInventorySource(8).orElse(-1) == 0,
-                "A bundle in the hotbar draws from the hotbar and main inventory");
+                "An anchor in the hotbar draws from the hotbar and main inventory");
         check(GatherScope.firstInventorySource(9).orElse(-1) == 9
                         && GatherScope.firstInventorySource(35).orElse(-1) == 9,
-                "A bundle in the main inventory leaves the hotbar alone");
+                "An anchor in the main inventory leaves the hotbar alone");
         check(GatherScope.firstInventorySource(36).isEmpty() && GatherScope.firstInventorySource(40).isEmpty(),
                 "Equipment and offhand slots are unsupported");
     }
@@ -140,10 +143,14 @@ public final class BundleGatheringTest {
         ItemStack bundle = new ItemStack(Items.BUNDLE);
         bundle.set(DataComponents.BUNDLE_CONTENTS, contents(new ItemStack(Items.STONE, 3)));
         var request = new BundleGatherRequest(1, 2, 3, 4, HashedStack.create(bundle, hasher));
+        var carried = new CarriedBundleGatherRequest(5, 6, 7, 8, HashedStack.create(bundle, hasher));
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry);
         try {
             BundleGatherRequest.STREAM_CODEC.encode(buffer, request);
+            CarriedBundleGatherRequest.STREAM_CODEC.encode(buffer, carried);
             check(BundleGatherRequest.STREAM_CODEC.decode(buffer).equals(request), "Gather request network round trip");
+            check(CarriedBundleGatherRequest.STREAM_CODEC.decode(buffer).equals(carried),
+                    "Carried gather request network round trip");
         } finally {
             buffer.release();
         }

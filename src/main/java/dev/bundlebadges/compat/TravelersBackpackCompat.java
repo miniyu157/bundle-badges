@@ -26,13 +26,13 @@ public final class TravelersBackpackCompat {
     }
 
     /**
-     * Matches the other storage slots of the backpack when {@code bundleSlot} is one of them, leaving out slots the
+     * Matches the storage slots of the backpack when {@code anchor} is one of them, leaving out slots the
      * player marked as unsortable in the backpack settings. Empty otherwise, including when the mod cannot be read,
      * since gathering would then risk taking from slots the player wants left alone.
      */
-    public static Optional<Predicate<Slot>> storageSources(AbstractContainerMenu menu, Slot bundleSlot) {
+    public static Optional<Predicate<Slot>> storageSources(AbstractContainerMenu menu, Slot anchor) {
         Api loaded = api();
-        if (loaded == null || !loaded.menu().isInstance(menu) || !loaded.storageSlot().isInstance(bundleSlot)) {
+        if (loaded == null || !loaded.menu().isInstance(menu) || !loaded.storageSlot().isInstance(anchor)) {
             return Optional.empty();
         }
         try {

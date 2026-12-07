@@ -4,6 +4,7 @@ import static dev.bundlebadges.test.TestSupport.check;
 
 import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.network.BundleSortRequest;
+import dev.bundlebadges.network.CarriedBundleSortRequest;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import net.minecraft.core.RegistryAccess;
@@ -198,6 +199,10 @@ public final class BundleSortingTest {
             ItemStack changed = bundle.copy();
             changed.set(DataComponents.BUNDLE_CONTENTS, contents(template(new ItemStack(Items.STONE), 2)));
             check(!decoded.target().matches(changed, hasher), "Changed bundle contents digest rejected");
+            var carried = new CarriedBundleSortRequest(5, 6, 7, HashedStack.create(bundle, hasher));
+            CarriedBundleSortRequest.STREAM_CODEC.encode(buffer, carried);
+            check(CarriedBundleSortRequest.STREAM_CODEC.decode(buffer).equals(carried),
+                    "Carried sort request network round trip");
         } finally {
             buffer.release();
         }

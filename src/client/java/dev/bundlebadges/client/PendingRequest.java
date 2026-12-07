@@ -31,14 +31,14 @@ final class PendingRequest {
         return id;
     }
 
-    /** Shows the server's error, if any. Results for abandoned requests are ignored. */
-    void complete(int requestId, String error) {
+    /** Shows the server's message, if any. Results for abandoned requests are ignored. */
+    void complete(int requestId, String message) {
         if (requestId != id) {
             return;
         }
         clear();
-        if (!error.isEmpty()) {
-            ScreenErrorMessage.show(Component.translatable(error));
+        if (!message.isEmpty()) {
+            ScreenErrorMessage.show(Component.translatable(message));
         }
     }
 

@@ -10,26 +10,33 @@ import net.minecraft.world.inventory.Slot;
 /** A real menu slot under the cursor while a survival or adventure player has a container screen open. */
 record HoveredSlot(AbstractContainerScreen<?> screen, Slot slot, int slotId) {
     static HoveredSlot find(Minecraft client) {
-        var player = client.player;
-        if (client.getConnection() == null || player == null || player.isCreative() || player.isSpectator()
-                || player.isDeadOrDying() || client.gui.overlay() != null) {
+        AbstractContainerScreen<?> screen = activeScreen(client);
+        if (screen == null) {
             return null;
         }
-        if (!(client.gui.screen() instanceof AbstractContainerScreen<?> screen)
-                || screen instanceof CreativeModeInventoryScreen) {
-            return null;
-        }
-        ContainerScreenAccess access = (ContainerScreenAccess) screen;
-        if (access.bundleBadges$isQuickCrafting()) {
-            return null;
-        }
-        Slot slot = access.bundleBadges$getSlot(client.mouseHandler.getScaledXPos(client.getWindow()),
+        Slot slot = ((ContainerScreenAccess) screen).bundleBadges$getSlot(
+                client.mouseHandler.getScaledXPos(client.getWindow()),
                 client.mouseHandler.getScaledYPos(client.getWindow()));
         if (slot == null || !slot.isActive() || slot.isFake()) {
             return null;
         }
         int slotId = screen.getMenu().slots.indexOf(slot);
         return slotId < 0 ? null : new HoveredSlot(screen, slot, slotId);
+    }
+
+    /** The container screen a survival or adventure player can act in, or null. */
+    static AbstractContainerScreen<?> activeScreen(Minecraft client) {
+        var player = client.player;
+        if (client.getConnection() == null || player == null || player.isCreative() || player.isSpectator()
+                || player.isDeadOrDying() || client.gui.overlay() != null) {
+            return null;
+        }
+        if (!(client.gui.screen() instanceof AbstractContainerScreen<?> screen)
+                || screen instanceof CreativeModeInventoryScreen
+                || ((ContainerScreenAccess) screen).bundleBadges$isQuickCrafting()) {
+            return null;
+        }
+        return screen;
     }
 
     AbstractContainerMenu menu() {

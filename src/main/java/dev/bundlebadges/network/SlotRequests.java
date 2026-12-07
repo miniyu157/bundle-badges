@@ -11,7 +11,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Server-side checks for requests that modify one slot of the player's open menu.
+ * Server-side checks for requests that modify one slot of the player's open menu, or the stack on its cursor.
  * Each feature numbers its requests independently on the client, so each keeps its own instance.
  */
 final class SlotRequests {
@@ -31,6 +31,27 @@ final class SlotRequests {
      * holds the stack the client saw. The stack itself is not checked for eligibility.
      */
     String check(ServerPlayer player, int requestId, int containerId, int stateId, int slotId, HashedStack expected) {
+        String error = checkMenu(player, requestId, containerId, stateId);
+        if (!error.isEmpty()) {
+            return error;
+        }
+        Slot slot = realSlot(player, slotId);
+        if (slot == null || !slot.allowModification(player)) {
+            return invalid;
+        }
+        return matches(player, expected, slot.getItem()) ? "" : STALE;
+    }
+
+    /** Like {@link #check}, for the stack on the cursor instead of a slot. */
+    String checkCarried(ServerPlayer player, int requestId, int containerId, int stateId, HashedStack expected) {
+        String error = checkMenu(player, requestId, containerId, stateId);
+        if (!error.isEmpty()) {
+            return error;
+        }
+        return matches(player, expected, player.containerMenu.getCarried()) ? "" : STALE;
+    }
+
+    private String checkMenu(ServerPlayer player, int requestId, int containerId, int stateId) {
         Integer previous = lastRequest.get(player);
         if (requestId < 0 || previous != null && requestId <= previous) {
             return STALE;
@@ -43,14 +64,17 @@ final class SlotRequests {
         if (menu.containerId != containerId || menu.getStateId() != stateId || !menu.stillValid(player)) {
             return STALE;
         }
+        return "";
+    }
+
+    /** The active, non-fake slot of the player's open menu at {@code slotId}, or null. */
+    static Slot realSlot(ServerPlayer player, int slotId) {
+        AbstractContainerMenu menu = player.containerMenu;
         if (slotId < 0 || slotId >= menu.slots.size()) {
-            return invalid;
+            return null;
         }
         Slot slot = menu.getSlot(slotId);
-        if (!slot.isActive() || slot.isFake() || !slot.allowModification(player)) {
-            return invalid;
-        }
-        return matches(player, expected, slot.getItem()) ? "" : STALE;
+        return slot.isActive() && !slot.isFake() ? slot : null;
     }
 
     static boolean matches(ServerPlayer player, HashedStack expected, ItemStack actual) {

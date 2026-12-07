@@ -18,39 +18,46 @@ import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/** Which slots gathering draws from, based on where the bundle sits. */
+/**
+ * Which slots gathering draws from. The scope is anchored on a slot: the one holding the bundle, or the hovered slot
+ * when the bundle is on the cursor.
+ */
 public final class GatherScope {
     private GatherScope() {
     }
 
     /**
-     * The first player inventory index to draw from, up to the end of the main inventory. A bundle in the hotbar also
-     * draws from the hotbar; a bundle in the main inventory leaves the hotbar alone. Other indices are unsupported.
+     * The first player inventory index to draw from, up to the end of the main inventory. An anchor in the hotbar
+     * also draws from the hotbar; an anchor in the main inventory leaves the hotbar alone. Other indices are
+     * unsupported.
      */
-    public static OptionalInt firstInventorySource(int bundleIndex) {
-        if (Inventory.isHotbarSlot(bundleIndex)) {
+    public static OptionalInt firstInventorySource(int anchorIndex) {
+        if (Inventory.isHotbarSlot(anchorIndex)) {
             return OptionalInt.of(0);
         }
-        if (bundleIndex >= Inventory.SELECTION_SIZE && bundleIndex < Inventory.INVENTORY_SIZE) {
+        if (anchorIndex >= Inventory.SELECTION_SIZE && anchorIndex < Inventory.INVENTORY_SIZE) {
             return OptionalInt.of(Inventory.SELECTION_SIZE);
         }
         return OptionalInt.empty();
     }
 
+    public static boolean supports(AbstractContainerMenu menu, Slot anchor, Player player) {
+        return scope(menu, anchor, player).isPresent();
+    }
+
     /**
      * The source slots in the order to take from: partial stacks before full ones, each from the end of the container
-     * towards its start. Empty when gathering is not supported for the bundle's slot.
+     * towards its start. The anchor itself is included. Empty when gathering is not supported for the anchor.
      */
-    public static Optional<List<Slot>> sources(AbstractContainerMenu menu, Slot bundleSlot, Player player) {
-        Optional<Predicate<Slot>> scope = scope(menu, bundleSlot, player);
+    public static Optional<List<Slot>> sources(AbstractContainerMenu menu, Slot anchor, Player player) {
+        Optional<Predicate<Slot>> scope = scope(menu, anchor, player);
         if (scope.isEmpty()) {
             return Optional.empty();
         }
         List<Slot> partial = new ArrayList<>();
         List<Slot> full = new ArrayList<>();
         for (Slot slot : menu.slots) {
-            if (slot == bundleSlot || !scope.get().test(slot) || !slot.isActive() || slot.isFake()
-                    || !slot.mayPickup(player)) {
+            if (!scope.get().test(slot) || !slot.isActive() || slot.isFake() || !slot.mayPickup(player)) {
                 continue;
             }
             ItemStack item = slot.getItem();
@@ -65,10 +72,10 @@ public final class GatherScope {
         return Optional.of(partial);
     }
 
-    private static Optional<Predicate<Slot>> scope(AbstractContainerMenu menu, Slot bundleSlot, Player player) {
-        Container container = bundleSlot.container;
+    private static Optional<Predicate<Slot>> scope(AbstractContainerMenu menu, Slot anchor, Player player) {
+        Container container = anchor.container;
         if (container == player.getInventory()) {
-            OptionalInt first = firstInventorySource(bundleSlot.getContainerSlot());
+            OptionalInt first = firstInventorySource(anchor.getContainerSlot());
             if (first.isEmpty()) {
                 return Optional.empty();
             }
@@ -79,7 +86,7 @@ public final class GatherScope {
         if (isStorageMenu(menu)) {
             return Optional.of(slot -> slot.container == container);
         }
-        return TravelersBackpackCompat.storageSources(menu, bundleSlot);
+        return TravelersBackpackCompat.storageSources(menu, anchor);
     }
 
     private static boolean isStorageMenu(AbstractContainerMenu menu) {
