@@ -11,6 +11,8 @@ public final class KeyBindings {
             new KeyMapping("key.bundle_badges.edit", InputConstants.KEY_LALT, CATEGORY));
     public static final KeyMapping SORT_BUNDLE = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.bundle_badges.sort", InputConstants.KEY_R, CATEGORY));
+    public static final KeyMapping GATHER_BUNDLE = KeyMappingHelper.registerKeyMapping(
+            new KeyMapping("key.bundle_badges.gather", InputConstants.KEY_G, CATEGORY));
 
     private KeyBindings() {
     }

@@ -1,9 +1,10 @@
 {
   "modmenu.summaryTranslation.bundle_badges": "使用可取回的物品角标一眼辨识收纳袋与潜影盒",
-  "modmenu.descriptionTranslation.bundle_badges": "为收纳袋 (包括 Metal Bundles 的金属收纳袋) 和原版潜影盒贴上可取回的物品角标，使用可改绑的按键整理袋内物品，并在收纳袋预览中查看完整的附魔与药水详情。各项功能均可在 Mod Menu 中独立开关。",
+  "modmenu.descriptionTranslation.bundle_badges": "为收纳袋 (包括 Metal Bundles 的金属收纳袋) 和原版潜影盒贴上可取回的物品角标，使用可改绑的按键整理袋内物品或将相同物品收拢进收纳袋，并在收纳袋预览中查看完整的附魔与药水详情。各项功能均可在 Mod Menu 中独立开关。",
   "key.category.bundle_badges.main": "Bundle Badges 按键绑定",
   "key.bundle_badges.edit": "编辑角标 (按住并右键点击)",
   "key.bundle_badges.sort": "整理收纳袋 (悬停)",
+  "key.bundle_badges.gather": "收拢至收纳袋 (悬停)",
   "bundle_badges.tooltip.badge": "§7角标: %s§r",
   "bundle_badges.config.title": "Bundle Badges 设置",
   "bundle_badges.config.section.badges": "角标功能",
@@ -17,6 +18,10 @@
   "bundle_badges.config.bundle_sorting.description": "鼠标悬停在收纳袋上时按整理键，对袋内物品重新排序",
   "bundle_badges.config.sort_key_binding": "整理键: §b%s",
   "bundle_badges.config.sort_key_binding.description": "打开原版按键设置以修改按键绑定",
+  "bundle_badges.config.bundle_gathering": "收纳袋收拢",
+  "bundle_badges.config.bundle_gathering.description": "鼠标悬停在收纳袋上时按收拢键，将所在容器中与袋内物品一致的物品收进收纳袋",
+  "bundle_badges.config.gather_key_binding": "收拢键: §b%s",
+  "bundle_badges.config.gather_key_binding.description": "打开原版按键设置以修改收纳袋收拢按键",
   "bundle_badges.config.selected_item_details": "更好的悬停预览 (仅客户端)",
   "bundle_badges.config.selected_item_details.description": "在收纳袋悬停预览中，为选中项显示附魔名称、等级及药水效果时长",
   "bundle_badges.config.reset_defaults": "恢复默认",
@@ -28,5 +33,9 @@
   "bundle_badges.error.invalid": "无法在此槽位编辑角标",
   "bundle_badges.error.unsupported": "角标编辑需要服务端安装 Bundle Badges，且玩家处于生存或冒险模式",
   "bundle_badges.error.sort_invalid": "无法整理此槽位中的收纳袋",
-  "bundle_badges.error.sort_unsupported": "收纳袋整理仅在生存或冒险模式下可用"
+  "bundle_badges.error.sort_unsupported": "收纳袋整理仅在生存或冒险模式下可用",
+  "bundle_badges.error.gather_invalid": "无法收拢此槽位中的收纳袋",
+  "bundle_badges.error.gather_unsupported": "收纳袋收拢仅在生存或冒险模式下可用",
+  "bundle_badges.error.gather_nothing": "没有可收拢的物品",
+  "bundle_badges.error.gather_full": "收纳袋已满"
 }

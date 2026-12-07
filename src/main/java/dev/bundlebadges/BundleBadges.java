@@ -3,6 +3,7 @@ package dev.bundlebadges;
 import dev.bundlebadges.badge.BadgeData;
 import dev.bundlebadges.badge.ShulkerBadgeDrops;
 import dev.bundlebadges.network.BadgeNetworking;
+import dev.bundlebadges.network.GatherNetworking;
 import dev.bundlebadges.network.SortNetworking;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
@@ -22,6 +23,7 @@ public final class BundleBadges implements ModInitializer {
         BadgeData.initialize();
         BadgeNetworking.initialize();
         SortNetworking.initialize();
+        GatherNetworking.initialize();
         ShulkerBadgeDrops.initialize();
         LOGGER.info("Bundle Badges initialized");
     }

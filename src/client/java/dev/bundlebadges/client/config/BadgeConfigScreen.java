@@ -28,9 +28,11 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     private TallOptionsList optionsList;
     private CycleButton<Boolean> badgeToggle;
     private CycleButton<Boolean> sortToggle;
+    private CycleButton<Boolean> gatherToggle;
     private CycleButton<Boolean> detailsToggle;
     private Button modifierKeyButton;
     private Button sortKeyButton;
+    private Button gatherKeyButton;
     private Button resetButton;
     private GuideWidget guideWidget;
 
@@ -84,6 +86,21 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
                 .build();
         optionsList.addSmall(sortToggle, sortKeyButton);
 
+        Component gatheringName = Component.translatable("bundle_badges.config.bundle_gathering");
+        gatherToggle = CycleButton.onOffBuilder(ClientConfig.bundleGatheringEnabled())
+                .withTooltip(value -> Tooltip.create(
+                        Component.translatable("bundle_badges.config.bundle_gathering.description")))
+                .create(0, 0, 150, 20, gatheringName, (button, enabled) -> {
+                    ClientConfig.setBundleGatheringEnabled(enabled);
+                    updateResetButton();
+                });
+        gatherKeyButton = Button.builder(gatherKeyBindingLabel(), button ->
+                        minecraft.gui.setScreen(new KeyBindsScreen(this, options)))
+                .width(150)
+                .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.gather_key_binding.description")))
+                .build();
+        optionsList.addSmall(gatherToggle, gatherKeyButton);
+
         Component detailsName = Component.translatable("bundle_badges.config.selected_item_details");
         detailsToggle = CycleButton.onOffBuilder(ClientConfig.selectedItemDetailsEnabled())
                 .withTooltip(value -> Tooltip.create(
@@ -116,6 +133,9 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         if (sortKeyButton != null) {
             sortKeyButton.setMessage(sortKeyBindingLabel());
         }
+        if (gatherKeyButton != null) {
+            gatherKeyButton.setMessage(gatherKeyBindingLabel());
+        }
         if (guideWidget != null) {
             guideWidget.setMessage(guideMessage());
         }
@@ -134,6 +154,10 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         return Component.translatable("bundle_badges.config.sort_key_binding", boundKeyName(KeyBindings.SORT_BUNDLE));
     }
 
+    private static Component gatherKeyBindingLabel() {
+        return Component.translatable("bundle_badges.config.gather_key_binding", boundKeyName(KeyBindings.GATHER_BUNDLE));
+    }
+
     private static Component guideMessage() {
         return Component.translatable("bundle_badges.config.guide", boundKeyName(KeyBindings.EDIT_BADGE));
     }
@@ -145,9 +169,11 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     private void resetDefaults() {
         ClientConfig.setBadgesEnabled(true);
         ClientConfig.setBundleSortingEnabled(true);
+        ClientConfig.setBundleGatheringEnabled(true);
         ClientConfig.setSelectedItemDetailsEnabled(true);
         badgeToggle.setValue(true);
         sortToggle.setValue(true);
+        gatherToggle.setValue(true);
         detailsToggle.setValue(true);
         updateResetButton();
     }
@@ -155,7 +181,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     private void updateResetButton() {
         if (resetButton != null) {
             resetButton.active = !ClientConfig.badgesEnabled() || !ClientConfig.bundleSortingEnabled()
-                    || !ClientConfig.selectedItemDetailsEnabled();
+                    || !ClientConfig.bundleGatheringEnabled() || !ClientConfig.selectedItemDetailsEnabled();
         }
     }
 

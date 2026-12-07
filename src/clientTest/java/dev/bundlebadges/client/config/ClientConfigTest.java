@@ -19,24 +19,25 @@ public final class ClientConfigTest {
             check(allEnabled(), "Missing config enables all features");
             Files.writeString(path, "{\"selectedItemDetails\":false}");
             ClientConfig.load(path);
-            check(optionsMatch(true, true, false), "Absent fields default to enabled without changing saved choices");
+            check(optionsMatch(true, true, true, false), "Absent fields default to enabled without changing saved choices");
             ClientConfig.save(path);
             var saved = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
             check(saved.get("badges").getAsBoolean() && saved.get("bundleSorting").getAsBoolean()
+                            && saved.get("bundleGathering").getAsBoolean()
                             && !saved.get("selectedItemDetails").getAsBoolean(),
                     "Saving writes every option");
-            for (boolean badges : new boolean[]{false, true}) {
-                for (boolean sorting : new boolean[]{false, true}) {
-                    for (boolean details : new boolean[]{false, true}) {
-                        Files.writeString(path, "{\"badges\":" + badges + ",\"bundleSorting\":" + sorting
-                                + ",\"selectedItemDetails\":" + details + "}");
-                        ClientConfig.load(path);
-                        check(optionsMatch(badges, sorting, details), "Options load independently");
-                        ClientConfig.save(path);
-                        ClientConfig.load(path);
-                        check(optionsMatch(badges, sorting, details), "All option combinations survive reload");
-                    }
-                }
+            for (int mask = 0; mask < 16; mask++) {
+                boolean badges = (mask & 1) != 0;
+                boolean sorting = (mask & 2) != 0;
+                boolean gathering = (mask & 4) != 0;
+                boolean details = (mask & 8) != 0;
+                Files.writeString(path, "{\"badges\":" + badges + ",\"bundleSorting\":" + sorting
+                        + ",\"bundleGathering\":" + gathering + ",\"selectedItemDetails\":" + details + "}");
+                ClientConfig.load(path);
+                check(optionsMatch(badges, sorting, gathering, details), "Options load independently");
+                ClientConfig.save(path);
+                ClientConfig.load(path);
+                check(optionsMatch(badges, sorting, gathering, details), "All option combinations survive reload");
             }
             for (String invalid : new String[]{"{", "[]", "{\"badges\":\"false\"}",
                     "{\"badges\":false,\"bundleSorting\":0,\"selectedItemDetails\":0}"}) {
@@ -59,11 +60,12 @@ public final class ClientConfigTest {
     }
 
     private static boolean allEnabled() {
-        return optionsMatch(true, true, true);
+        return optionsMatch(true, true, true, true);
     }
 
-    private static boolean optionsMatch(boolean badges, boolean sorting, boolean details) {
+    private static boolean optionsMatch(boolean badges, boolean sorting, boolean gathering, boolean details) {
         return ClientConfig.badgesEnabled() == badges && ClientConfig.bundleSortingEnabled() == sorting
+                && ClientConfig.bundleGatheringEnabled() == gathering
                 && ClientConfig.selectedItemDetailsEnabled() == details;
     }
 }

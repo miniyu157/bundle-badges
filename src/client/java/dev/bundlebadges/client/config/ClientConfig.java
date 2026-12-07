@@ -19,6 +19,7 @@ public final class ClientConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static boolean badges = true;
     private static boolean bundleSorting = true;
+    private static boolean bundleGathering = true;
     private static boolean selectedItemDetails = true;
     private static boolean saveAllowed = true;
 
@@ -40,6 +41,7 @@ public final class ClientConfig {
             JsonObject config = root.getAsJsonObject();
             badges = readBoolean(config, "badges");
             bundleSorting = readBoolean(config, "bundleSorting");
+            bundleGathering = readBoolean(config, "bundleGathering");
             selectedItemDetails = readBoolean(config, "selectedItemDetails");
         } catch (NoSuchFileException exception) {
             // A missing file uses the defaults until the first change.
@@ -53,6 +55,7 @@ public final class ClientConfig {
     private static void resetToDefaults() {
         badges = true;
         bundleSorting = true;
+        bundleGathering = true;
         selectedItemDetails = true;
     }
 
@@ -85,6 +88,15 @@ public final class ClientConfig {
         save();
     }
 
+    public static boolean bundleGatheringEnabled() {
+        return bundleGathering;
+    }
+
+    public static void setBundleGatheringEnabled(boolean enabled) {
+        bundleGathering = enabled;
+        save();
+    }
+
     public static boolean selectedItemDetailsEnabled() {
         return selectedItemDetails;
     }
@@ -109,6 +121,7 @@ public final class ClientConfig {
         JsonObject config = new JsonObject();
         config.addProperty("badges", badges);
         config.addProperty("bundleSorting", bundleSorting);
+        config.addProperty("bundleGathering", bundleGathering);
         config.addProperty("selectedItemDetails", selectedItemDetails);
         try {
             Files.createDirectories(path.getParent());

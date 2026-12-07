@@ -1,5 +1,6 @@
 package dev.bundlebadges.network;
 
+import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.sorting.BundleSorting;
 import dev.bundlebadges.sorting.CreativeMenuOrder;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -40,14 +41,14 @@ public final class SortNetworking {
         }
         Slot slot = player.containerMenu.getSlot(request.slotId());
         ItemStack target = slot.getItem();
-        if (!BundleSorting.isSortable(target)) {
+        if (!BundleStacks.isSingleNonEmptyBundle(target)) {
             return INVALID;
         }
         BundleContents current = target.get(DataComponents.BUNDLE_CONTENTS);
         var order = CreativeMenuOrder.current(player.level().enabledFeatures(), player.registryAccess());
         BundleContents updated = BundleSorting.sortedContents(current, order);
         if (updated.weight().error().isPresent()
-                || BundleSorting.totalCount(updated) != BundleSorting.totalCount(current)) {
+                || BundleStacks.totalCount(updated) != BundleStacks.totalCount(current)) {
             return INVALID;
         }
         ItemStack result = target.copy();

@@ -2,6 +2,7 @@ package dev.bundlebadges.test;
 
 import dev.bundlebadges.badge.BadgeExchangeTest;
 import dev.bundlebadges.badge.ShulkerBadgeTest;
+import dev.bundlebadges.gathering.BundleGatheringTest;
 import dev.bundlebadges.sorting.BundleSortingTest;
 
 public final class CommonTests {
@@ -13,5 +14,6 @@ public final class CommonTests {
         TestSupport.runSuite("Badge exchange", BadgeExchangeTest::run);
         TestSupport.runSuite("Shulker badge", ShulkerBadgeTest::run);
         TestSupport.runSuite("Bundle sorting", BundleSortingTest::run);
+        TestSupport.runSuite("Bundle gathering", BundleGatheringTest::run);
     }
 }

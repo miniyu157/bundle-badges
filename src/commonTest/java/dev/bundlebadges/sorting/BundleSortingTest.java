@@ -2,6 +2,7 @@ package dev.bundlebadges.sorting;
 
 import static dev.bundlebadges.test.TestSupport.check;
 
+import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.network.BundleSortRequest;
 import io.netty.buffer.Unpooled;
 import java.util.List;
@@ -154,7 +155,7 @@ public final class BundleSortingTest {
         BundleContents sorted = sortByRegistryOrder(BundleContents.EMPTY);
         check(sorted.isEmpty(), "Empty contents stay empty");
         check(sorted.items().isEmpty(), "Empty contents have no entries");
-        check(BundleSorting.totalCount(sorted) == 0, "Empty contents have no items");
+        check(BundleStacks.totalCount(sorted) == 0, "Empty contents have no items");
     }
 
     private static void idempotence() {
@@ -169,15 +170,15 @@ public final class BundleSortingTest {
 
     private static void eligibility() {
         ItemStack empty = new ItemStack(Items.BUNDLE);
-        check(!BundleSorting.isSortable(empty), "Empty bundle is not sortable");
+        check(!BundleStacks.isSingleNonEmptyBundle(empty), "Empty bundle is not sortable");
         ItemStack filled = new ItemStack(Items.BUNDLE);
         filled.set(DataComponents.BUNDLE_CONTENTS, contents(template(new ItemStack(Items.STONE), 1)));
-        check(BundleSorting.isSortable(filled), "Non-empty bundle is sortable");
-        check(!BundleSorting.isSortable(filled.copyWithCount(2)), "Stacked bundle is not sortable");
-        check(!BundleSorting.isSortable(new ItemStack(Items.STONE)), "Ordinary item is not sortable");
+        check(BundleStacks.isSingleNonEmptyBundle(filled), "Non-empty bundle is sortable");
+        check(!BundleStacks.isSingleNonEmptyBundle(filled.copyWithCount(2)), "Stacked bundle is not sortable");
+        check(!BundleStacks.isSingleNonEmptyBundle(new ItemStack(Items.STONE)), "Ordinary item is not sortable");
         ItemStack fake = new ItemStack(Items.STONE);
         fake.set(DataComponents.BUNDLE_CONTENTS, contents(template(new ItemStack(Items.STONE), 1)));
-        check(!BundleSorting.isSortable(fake), "Bundle contents on another item are not sortable");
+        check(!BundleStacks.isSingleNonEmptyBundle(fake), "Bundle contents on another item are not sortable");
     }
 
     private static void requestCodec() {
@@ -221,7 +222,7 @@ public final class BundleSortingTest {
     }
 
     private static void checkConserved(BundleContents before, BundleContents after) {
-        check(BundleSorting.totalCount(before) == BundleSorting.totalCount(after),
+        check(BundleStacks.totalCount(before) == BundleStacks.totalCount(after),
                 "Sorting conserves the total item count");
     }
 }
