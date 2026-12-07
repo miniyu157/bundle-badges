@@ -41,15 +41,31 @@ public final class GatherScope {
         return OptionalInt.empty();
     }
 
+    /** Marks the given player inventory indices, one bit per index. Indices outside the mask are ignored. */
+    public static long lockMask(Iterable<Integer> inventoryIndices) {
+        long mask = 0;
+        for (int index : inventoryIndices) {
+            if (index >= 0 && index < Long.SIZE) {
+                mask |= 1L << index;
+            }
+        }
+        return mask;
+    }
+
+    public static boolean isLocked(long lockMask, int inventoryIndex) {
+        return inventoryIndex >= 0 && inventoryIndex < Long.SIZE && (lockMask >>> inventoryIndex & 1) != 0;
+    }
+
     public static boolean supports(AbstractContainerMenu menu, Slot anchor, Player player) {
         return scope(menu, anchor, player).isPresent();
     }
 
     /**
      * The source slots in the order to take from: partial stacks before full ones, each from the end of the container
-     * towards its start. The anchor itself is included. Empty when gathering is not supported for the anchor.
+     * towards its start. The anchor itself is included, while player inventory slots marked in {@code lockMask} are
+     * not. Empty when gathering is not supported for the anchor.
      */
-    public static Optional<List<Slot>> sources(AbstractContainerMenu menu, Slot anchor, Player player) {
+    public static Optional<List<Slot>> sources(AbstractContainerMenu menu, Slot anchor, Player player, long lockMask) {
         Optional<Predicate<Slot>> scope = scope(menu, anchor, player);
         if (scope.isEmpty()) {
             return Optional.empty();
@@ -57,7 +73,8 @@ public final class GatherScope {
         List<Slot> partial = new ArrayList<>();
         List<Slot> full = new ArrayList<>();
         for (Slot slot : menu.slots) {
-            if (!scope.get().test(slot) || !slot.isActive() || slot.isFake() || !slot.mayPickup(player)) {
+            if (!scope.get().test(slot) || !slot.isActive() || slot.isFake() || !slot.mayPickup(player)
+                    || slot.container == player.getInventory() && isLocked(lockMask, slot.getContainerSlot())) {
                 continue;
             }
             ItemStack item = slot.getItem();

@@ -49,7 +49,7 @@ public final class GatherNetworking {
             return Reply.rejected(error);
         }
         Slot slot = player.containerMenu.getSlot(request.slotId());
-        return gather(player, BundleHolder.of(slot), slot, slot);
+        return gather(player, BundleHolder.of(slot), slot, slot, request.lockedSlots());
     }
 
     private static Reply gatherCarried(ServerPlayer player, CarriedBundleGatherRequest request) {
@@ -62,17 +62,18 @@ public final class GatherNetworking {
         if (anchor == null) {
             return Reply.rejected(INVALID);
         }
-        return gather(player, BundleHolder.carried(player.containerMenu), anchor, null);
+        return gather(player, BundleHolder.carried(player.containerMenu), anchor, null, request.lockedSlots());
     }
 
     /** Gathers from the scope of {@code anchor}, leaving out {@code bundleSlot} when the bundle sits in a slot. */
-    private static Reply gather(ServerPlayer player, BundleHolder holder, Slot anchor, Slot bundleSlot) {
+    private static Reply gather(ServerPlayer player, BundleHolder holder, Slot anchor, Slot bundleSlot,
+                                long lockedSlots) {
         ItemStack target = holder.stack();
         if (!BundleStacks.isSingleNonEmptyBundle(target)) {
             return Reply.rejected(INVALID);
         }
         AbstractContainerMenu menu = player.containerMenu;
-        var sources = GatherScope.sources(menu, anchor, player);
+        var sources = GatherScope.sources(menu, anchor, player, lockedSlots);
         if (sources.isEmpty()) {
             return Reply.rejected(INVALID);
         }

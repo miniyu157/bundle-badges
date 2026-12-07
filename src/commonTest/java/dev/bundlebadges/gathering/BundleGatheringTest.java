@@ -37,6 +37,7 @@ public final class BundleGatheringTest {
         nestedAndUnstackableWeights();
         noMatches();
         inventoryScope();
+        lockMask();
         requestCodec();
     }
 
@@ -136,14 +137,24 @@ public final class BundleGatheringTest {
                 "Equipment and offhand slots are unsupported");
     }
 
+    private static void lockMask() {
+        long mask = GatherScope.lockMask(List.of(0, 9, 35, 63, -1, 64));
+        check(GatherScope.isLocked(mask, 0) && GatherScope.isLocked(mask, 9) && GatherScope.isLocked(mask, 35)
+                        && GatherScope.isLocked(mask, 63),
+                "Locked inventory indices are marked");
+        check(!GatherScope.isLocked(mask, 1) && !GatherScope.isLocked(mask, 34), "Unlocked indices are not marked");
+        check(mask == (1L | 1L << 9 | 1L << 35 | 1L << 63), "Indices outside the mask are ignored");
+        check(!GatherScope.isLocked(-1L, -1) && !GatherScope.isLocked(-1L, 64), "Indices outside the mask are unlocked");
+    }
+
     private static void requestCodec() {
         var registry = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         var hashOps = registry.createSerializationContext(HashOps.CRC32C_INSTANCE);
         HashedPatchMap.HashGenerator hasher = value -> value.encodeValue(hashOps).getOrThrow().asInt();
         ItemStack bundle = new ItemStack(Items.BUNDLE);
         bundle.set(DataComponents.BUNDLE_CONTENTS, contents(new ItemStack(Items.STONE, 3)));
-        var request = new BundleGatherRequest(1, 2, 3, 4, HashedStack.create(bundle, hasher));
-        var carried = new CarriedBundleGatherRequest(5, 6, 7, 8, HashedStack.create(bundle, hasher));
+        var request = new BundleGatherRequest(1, 2, 3, 4, HashedStack.create(bundle, hasher), 1L << 35);
+        var carried = new CarriedBundleGatherRequest(5, 6, 7, 8, HashedStack.create(bundle, hasher), -1L);
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry);
         try {
             BundleGatherRequest.STREAM_CODEC.encode(buffer, request);
