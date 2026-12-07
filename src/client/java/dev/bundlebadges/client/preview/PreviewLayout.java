@@ -1,17 +1,20 @@
 package dev.bundlebadges.client.preview;
 
 import dev.bundlebadges.client.config.ClientConfig;
+import dev.bundlebadges.client.mixin.BundleTooltipAccess;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientBundleTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import org.apache.commons.lang3.math.Fraction;
 import org.joml.Vector2i;
 
 public final class PreviewLayout {
@@ -22,13 +25,32 @@ public final class PreviewLayout {
     private PreviewLayout() {
     }
 
-    public static List<ClientTooltipComponent> details(ItemStack stack, Font font) {
-        if (!ClientConfig.selectedItemDetailsEnabled()) {
-            return List.of();
-        }
+    /** Lines shown under the name of the selected item {@code stack} in a bundle holding {@code capacity}. */
+    public static List<ClientTooltipComponent> details(ItemStack stack, Fraction capacity, Font font) {
         Minecraft client = Minecraft.getInstance();
-        var lines = SelectedItemDetails.lines(stack, Item.TooltipContext.of(client.level));
+        List<Component> lines = new ArrayList<>();
+        if (ClientConfig.bundleWeightHintsEnabled()) {
+            BundleWeightHints.line(stack, capacity).ifPresent(lines::add);
+        }
+        if (ClientConfig.selectedItemDetailsEnabled()) {
+            lines.addAll(SelectedItemDetails.lines(stack, Item.TooltipContext.of(client.level)));
+        }
         return components(lines, font, client.getWindow().getGuiScaledWidth());
+    }
+
+    /**
+     * The weight the previewed bundle can hold. Item Interactions, through which Metal Bundles raises capacity, keeps
+     * only how full the bundle is, so its capacity is derived from that.
+     */
+    public static Fraction capacity(ClientBundleTooltip tooltip) {
+        if (tooltip instanceof BundleFillRatio filled) {
+            Fraction ratio = filled.bundleBadges$fillRatio();
+            Fraction used = ((BundleTooltipAccess) tooltip).bundleBadges$contents().weight().result().orElse(null);
+            if (used != null && ratio.compareTo(Fraction.ZERO) > 0) {
+                return used.divideBy(ratio);
+            }
+        }
+        return Fraction.ONE;
     }
 
     public static List<ClientTooltipComponent> components(List<Component> lines, Font font, int screenWidth) {

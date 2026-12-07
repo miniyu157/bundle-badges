@@ -6,6 +6,7 @@ import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.BundleContents;
+import org.apache.commons.lang3.math.Fraction;
 
 public final class BundleStacks {
     private BundleStacks() {
@@ -25,6 +26,14 @@ public final class BundleStacks {
         for (int remaining = count; remaining > 0; remaining -= max) {
             entries.add(ItemStackTemplate.fromNonEmptyStack(prototype, Math.min(remaining, max)));
         }
+    }
+
+    /**
+     * The weight of one item like {@code stack} in a bundle, or null when it has no valid weight. Measured through
+     * BundleContents so that vanilla's special weights for nested bundles and beehives apply.
+     */
+    public static Fraction unitWeight(ItemStack stack) {
+        return new BundleContents(List.of(ItemStackTemplate.fromNonEmptyStack(stack, 1))).weight().result().orElse(null);
     }
 
     public static int totalCount(BundleContents contents) {

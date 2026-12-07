@@ -30,6 +30,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     private CycleButton<Boolean> sortToggle;
     private CycleButton<Boolean> gatherToggle;
     private CycleButton<Boolean> detailsToggle;
+    private CycleButton<Boolean> weightHintsToggle;
     private Button modifierKeyButton;
     private Button sortKeyButton;
     private Button gatherKeyButton;
@@ -110,6 +111,16 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
                     updateResetButton();
                 });
         optionsList.addBig(detailsToggle);
+
+        Component weightHintsName = Component.translatable("bundle_badges.config.bundle_weight_hints");
+        weightHintsToggle = CycleButton.onOffBuilder(ClientConfig.bundleWeightHintsEnabled())
+                .withTooltip(value -> Tooltip.create(
+                        Component.translatable("bundle_badges.config.bundle_weight_hints.description")))
+                .create(0, 0, 310, 20, weightHintsName, (button, enabled) -> {
+                    ClientConfig.setBundleWeightHintsEnabled(enabled);
+                    updateResetButton();
+                });
+        optionsList.addBig(weightHintsToggle);
     }
 
     @Override
@@ -171,17 +182,20 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         ClientConfig.setBundleSortingEnabled(true);
         ClientConfig.setBundleGatheringEnabled(true);
         ClientConfig.setSelectedItemDetailsEnabled(true);
+        ClientConfig.setBundleWeightHintsEnabled(true);
         badgeToggle.setValue(true);
         sortToggle.setValue(true);
         gatherToggle.setValue(true);
         detailsToggle.setValue(true);
+        weightHintsToggle.setValue(true);
         updateResetButton();
     }
 
     private void updateResetButton() {
         if (resetButton != null) {
             resetButton.active = !ClientConfig.badgesEnabled() || !ClientConfig.bundleSortingEnabled()
-                    || !ClientConfig.bundleGatheringEnabled() || !ClientConfig.selectedItemDetailsEnabled();
+                    || !ClientConfig.bundleGatheringEnabled() || !ClientConfig.selectedItemDetailsEnabled()
+                    || !ClientConfig.bundleWeightHintsEnabled();
         }
     }
 

@@ -21,6 +21,7 @@ public final class ClientConfig {
     private static boolean bundleSorting = true;
     private static boolean bundleGathering = true;
     private static boolean selectedItemDetails = true;
+    private static boolean bundleWeightHints = true;
     private static boolean saveAllowed = true;
 
     private ClientConfig() {
@@ -43,6 +44,7 @@ public final class ClientConfig {
             bundleSorting = readBoolean(config, "bundleSorting");
             bundleGathering = readBoolean(config, "bundleGathering");
             selectedItemDetails = readBoolean(config, "selectedItemDetails");
+            bundleWeightHints = readBoolean(config, "bundleWeightHints");
         } catch (NoSuchFileException exception) {
             // A missing file uses the defaults until the first change.
         } catch (IOException | RuntimeException exception) {
@@ -57,6 +59,7 @@ public final class ClientConfig {
         bundleSorting = true;
         bundleGathering = true;
         selectedItemDetails = true;
+        bundleWeightHints = true;
     }
 
     private static boolean readBoolean(JsonObject config, String key) {
@@ -106,6 +109,15 @@ public final class ClientConfig {
         save();
     }
 
+    public static boolean bundleWeightHintsEnabled() {
+        return bundleWeightHints;
+    }
+
+    public static void setBundleWeightHintsEnabled(boolean enabled) {
+        bundleWeightHints = enabled;
+        save();
+    }
+
     private static Path configPath() {
         return FabricLoader.getInstance().getConfigDir().resolve("bundle_badges.json");
     }
@@ -123,6 +135,7 @@ public final class ClientConfig {
         config.addProperty("bundleSorting", bundleSorting);
         config.addProperty("bundleGathering", bundleGathering);
         config.addProperty("selectedItemDetails", selectedItemDetails);
+        config.addProperty("bundleWeightHints", bundleWeightHints);
         try {
             Files.createDirectories(path.getParent());
             try (var writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {

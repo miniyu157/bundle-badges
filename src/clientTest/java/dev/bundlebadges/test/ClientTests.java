@@ -1,6 +1,7 @@
 package dev.bundlebadges.test;
 
 import dev.bundlebadges.client.config.ClientConfigTest;
+import dev.bundlebadges.client.preview.BundleWeightHintsTest;
 import dev.bundlebadges.client.preview.SelectedItemDetailsTest;
 
 public final class ClientTests {
@@ -10,6 +11,7 @@ public final class ClientTests {
     public static void main(String[] args) throws Exception {
         TestSupport.bootstrapGame();
         TestSupport.runSuite("Selected item detail", SelectedItemDetailsTest::run);
+        TestSupport.runSuite("Bundle weight hint", BundleWeightHintsTest::run);
         TestSupport.runSuite("Client config", ClientConfigTest::run);
     }
 }

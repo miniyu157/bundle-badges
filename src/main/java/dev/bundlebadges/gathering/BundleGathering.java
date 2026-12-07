@@ -54,7 +54,7 @@ public final class BundleGathering {
             ItemStack rest = source.copy();
             remaining.add(rest);
             Group group = rest.isEmpty() || !BundleContents.canItemBeInBundle(rest) ? null : groups.get(StackKey.of(rest));
-            Fraction unit = group == null ? null : unitWeight(rest);
+            Fraction unit = group == null ? null : BundleStacks.unitWeight(rest);
             if (unit == null) {
                 continue;
             }
@@ -78,11 +78,6 @@ public final class BundleGathering {
         }
         Outcome outcome = leftBehind ? Outcome.FILLED : Outcome.GATHERED;
         return Optional.of(new Plan(outcome, new BundleContents(List.copyOf(entries)), List.copyOf(remaining)));
-    }
-
-    // Measured through BundleContents so that vanilla's special weights for nested bundles and beehives apply.
-    private static Fraction unitWeight(ItemStack stack) {
-        return new BundleContents(List.of(ItemStackTemplate.fromNonEmptyStack(stack, 1))).weight().result().orElse(null);
     }
 
     private static int fittingCount(Fraction free, Fraction unit, int available) {

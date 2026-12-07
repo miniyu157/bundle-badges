@@ -7,6 +7,8 @@
     "KeyboardHandlerMixin",
     "MouseHandlerMixin",
     "BundlePreviewMixin",
+    "BundleTooltipAccess",
+    "ItemInteractionsBundleMixin",
     "ItemInteractionsPreviewMixin"
   ],
   "injectors": {

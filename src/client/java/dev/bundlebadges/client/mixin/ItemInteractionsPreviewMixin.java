@@ -24,7 +24,8 @@ public interface ItemInteractionsPreviewMixin {
         if (!((Object) this instanceof ClientBundleTooltip)) {
             return original;
         }
-        var details = PreviewLayout.details(selected, Minecraft.getInstance().font);
+        var details = PreviewLayout.details(selected, PreviewLayout.capacity((ClientBundleTooltip) (Object) this),
+                Minecraft.getInstance().font);
         if (details.isEmpty()) {
             return original;
         }
@@ -37,7 +38,8 @@ public interface ItemInteractionsPreviewMixin {
             target = "Lnet/minecraft/client/gui/screens/inventory/tooltip/DefaultTooltipPositioner;INSTANCE:Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;"))
     default ClientTooltipPositioner bundleBadges$position(ClientTooltipPositioner original, @Local ItemStack selected) {
         return !((Object) this instanceof ClientBundleTooltip)
-                || PreviewLayout.details(selected, Minecraft.getInstance().font).isEmpty()
+                || PreviewLayout.details(selected, PreviewLayout.capacity((ClientBundleTooltip) (Object) this),
+                        Minecraft.getInstance().font).isEmpty()
                 ? original : PreviewLayout.BOUNDED_POSITIONER;
     }
 }
