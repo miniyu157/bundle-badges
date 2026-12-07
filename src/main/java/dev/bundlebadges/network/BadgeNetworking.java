@@ -4,20 +4,17 @@ import dev.bundlebadges.badge.BadgeData;
 import dev.bundlebadges.badge.BadgeExchange;
 import dev.bundlebadges.badge.BadgeTarget;
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.HashedPatchMap;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.HashOps;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 public final class BadgeNetworking {
-    private static final Map<ServerPlayer, Integer> LAST_REQUEST = new WeakHashMap<>();
+    private static final String INVALID = "bundle_badges.error.invalid";
+    private static final SlotRequests REQUESTS = new SlotRequests("bundle_badges.error.unsupported", INVALID);
 
     private BadgeNetworking() {
     }
@@ -37,33 +34,20 @@ public final class BadgeNetworking {
         ServerPlayNetworking.send(player, new BadgeResult(request.requestId(), error));
     }
 
-    public static String edit(ServerPlayer player, BadgeRequest request) {
+    private static String edit(ServerPlayer player, BadgeRequest request) {
+        String error = REQUESTS.check(player, request.requestId(), request.containerId(), request.stateId(),
+                request.slotId(), request.target());
+        if (!error.isEmpty()) {
+            return error;
+        }
         AbstractContainerMenu menu = player.containerMenu;
-        Integer previous = LAST_REQUEST.get(player);
-        if (request.requestId() < 0 || previous != null && request.requestId() <= previous) {
-            return "bundle_badges.error.stale";
-        }
-        LAST_REQUEST.put(player, request.requestId());
-        if (player.isCreative() || player.isSpectator() || player.isDeadOrDying()) {
-            return "bundle_badges.error.unsupported";
-        }
-        if (menu.containerId != request.containerId() || menu.getStateId() != request.stateId()
-                || !menu.stillValid(player)) {
-            return "bundle_badges.error.stale";
-        }
-        if (request.slotId() < 0 || request.slotId() >= menu.slots.size()) {
-            return "bundle_badges.error.invalid";
+        if (!SlotRequests.matches(player, request.carried(), menu.getCarried())) {
+            return SlotRequests.STALE;
         }
         Slot slot = menu.getSlot(request.slotId());
         ItemStack target = slot.getItem();
-        if (!slot.isActive() || slot.isFake() || !slot.allowModification(player)
-                || BadgeTarget.of(target).isEmpty() || target.getCount() != 1) {
-            return "bundle_badges.error.invalid";
-        }
-        var hashOps = player.registryAccess().createSerializationContext(HashOps.CRC32C_INSTANCE);
-        HashedPatchMap.HashGenerator hasher = component -> component.encodeValue(hashOps).getOrThrow().asInt();
-        if (!request.target().matches(target, hasher) || !request.carried().matches(menu.getCarried(), hasher)) {
-            return "bundle_badges.error.stale";
+        if (BadgeTarget.of(target).isEmpty() || target.getCount() != 1) {
+            return INVALID;
         }
         if (!menu.getCarried().isEmpty() && !BadgeData.canUseAsBadge(menu.getCarried())) {
             return "bundle_badges.error.invalid_badge";
@@ -77,7 +61,7 @@ public final class BadgeNetworking {
         }
         BadgeExchange.Plan plan = planned.get();
         if (!slot.mayPlace(plan.target())) {
-            return "bundle_badges.error.invalid";
+            return INVALID;
         }
         for (int index = 0; index < items.size(); index++) {
             if (index != excludedSlot && !ItemStack.matches(items.get(index), plan.inventory().get(index))) {
@@ -87,11 +71,7 @@ public final class BadgeNetworking {
         slot.setByPlayer(plan.target(), target);
         menu.setCarried(plan.carried());
         inventory.setChanged();
-        player.resetLastActionTime();
-        menu.broadcastChanges();
-        if (menu != player.inventoryMenu) {
-            player.inventoryMenu.broadcastChanges();
-        }
+        SlotRequests.broadcastChanges(player);
         return "";
     }
 }

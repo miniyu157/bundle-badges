@@ -15,6 +15,10 @@ import net.minecraft.world.item.ItemStack;
 import org.joml.Vector2i;
 
 public final class PreviewLayout {
+    public static final ClientTooltipPositioner BOUNDED_POSITIONER = (screenWidth, screenHeight, x, y, width, height) ->
+            new Vector2i(Math.max(8, Math.min(x, screenWidth - width - 8)),
+                    Math.max(8, Math.min(y, screenHeight - height - 8)));
+
     private PreviewLayout() {
     }
 
@@ -43,8 +47,4 @@ public final class PreviewLayout {
         graphics.tooltip(font, components, x + width / 2 - maxWidth / 2, y - height - 8,
                 BOUNDED_POSITIONER, stack.get(DataComponents.TOOLTIP_STYLE), false);
     }
-
-    public static final ClientTooltipPositioner BOUNDED_POSITIONER = (screenWidth, screenHeight, x, y, width, height) ->
-            new Vector2i(Math.max(8, Math.min(x, screenWidth - width - 8)),
-                    Math.max(8, Math.min(y, screenHeight - height - 8)));
 }

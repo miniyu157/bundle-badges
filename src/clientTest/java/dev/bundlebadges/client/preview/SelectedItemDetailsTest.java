@@ -1,6 +1,7 @@
 package dev.bundlebadges.client.preview;
 
-import dev.bundlebadges.badge.BadgeExchangeTest;
+import static dev.bundlebadges.test.TestSupport.check;
+
 import java.util.List;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -18,10 +19,10 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 public final class SelectedItemDetailsTest {
-    private static int assertions;
+    private SelectedItemDetailsTest() {
+    }
 
-    public static void main(String[] args) throws ReflectiveOperationException, java.io.IOException {
-        BadgeExchangeTest.initializeGame();
+    public static void run() {
         var lookup = VanillaRegistries.createWorldLookup();
         var context = Item.TooltipContext.EMPTY;
         var sharpness = net.minecraft.core.Holder.direct(
@@ -62,14 +63,5 @@ public final class SelectedItemDetailsTest {
         check(leftTop.x() == 8 && leftTop.y() == 8, "Preview clamps top and left edges");
         var rightBottom = PreviewLayout.BOUNDED_POSITIONER.positionTooltip(400, 240, 390, 230, 150, 80);
         check(rightBottom.x() == 242 && rightBottom.y() == 152, "Preview clamps right and bottom edges");
-        dev.bundlebadges.client.config.ClientConfigTest.run();
-        System.out.println("Selected item detail tests passed: " + assertions + " assertions");
-    }
-
-    private static void check(boolean value, String message) {
-        assertions++;
-        if (!value) {
-            throw new AssertionError(message);
-        }
     }
 }

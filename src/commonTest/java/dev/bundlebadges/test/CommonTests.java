@@ -1,0 +1,17 @@
+package dev.bundlebadges.test;
+
+import dev.bundlebadges.badge.BadgeExchangeTest;
+import dev.bundlebadges.badge.ShulkerBadgeTest;
+import dev.bundlebadges.sorting.BundleSortingTest;
+
+public final class CommonTests {
+    private CommonTests() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        TestSupport.bootstrapGame();
+        TestSupport.runSuite("Badge exchange", BadgeExchangeTest::run);
+        TestSupport.runSuite("Shulker badge", ShulkerBadgeTest::run);
+        TestSupport.runSuite("Bundle sorting", BundleSortingTest::run);
+    }
+}

@@ -13,8 +13,10 @@ public final class BundleBadgesClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientConfig.load();
+        KeyBindings.initialize();
         ScreenErrorMessage.initialize();
         BadgeInput.initialize();
+        BundleSortInput.initialize();
         ExtractItemDecorationsCallback.EVENT.register((graphics, font, stack, x, y) -> {
             var badge = stack.get(BadgeData.COMPONENT);
             if (BadgeTarget.of(stack).isEmpty() || badge == null) {

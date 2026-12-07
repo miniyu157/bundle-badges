@@ -41,10 +41,12 @@ public final class ShulkerBadgeDrops {
     private static void modifyDrops(Holder<LootTable> holder, LootContext context, List<ItemStack> drops) {
         var state = context.getOptional(LootContextParams.BLOCK_STATE);
         var blockEntity = context.getOptional(LootContextParams.BLOCK_ENTITY);
-        if (state == null || blockEntity == null || !state.equals(blockEntity.getBlockState())
-                || holder.unwrapKey().filter(key -> state.getBlock().getLootTable().filter(key::equals).isPresent()).isEmpty()) {
+        if (state == null || blockEntity == null || !state.equals(blockEntity.getBlockState())) {
             return;
         }
-        copyBadge(blockEntity, drops);
+        var blockLootTable = state.getBlock().getLootTable();
+        if (blockLootTable.isPresent() && holder.is(blockLootTable.get())) {
+            copyBadge(blockEntity, drops);
+        }
     }
 }

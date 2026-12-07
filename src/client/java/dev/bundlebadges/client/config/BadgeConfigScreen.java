@@ -1,5 +1,7 @@
 package dev.bundlebadges.client.config;
 
+import dev.bundlebadges.BundleBadges;
+import dev.bundlebadges.client.KeyBindings;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -11,6 +13,7 @@ import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
@@ -20,13 +23,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class BadgeConfigScreen extends OptionsSubScreen {
-    private static final String EDIT_BADGE_KEY = "key.bundle_badges.edit";
-    private static final Identifier MOD_ICON = Identifier.fromNamespaceAndPath("bundle_badges", "icon.png");
+    private static final Identifier MOD_ICON = BundleBadges.id("icon.png");
 
+    private TallOptionsList optionsList;
     private CycleButton<Boolean> badgeToggle;
     private CycleButton<Boolean> shulkerToggle;
+    private CycleButton<Boolean> sortToggle;
     private CycleButton<Boolean> detailsToggle;
     private Button keyButton;
+    private Button sortKeyButton;
     private Button resetButton;
     private GuideWidget guideWidget;
 
@@ -36,7 +41,8 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
 
     @Override
     protected void addContents() {
-        list = (TallOptionsList) layout.addToContents(new TallOptionsList(minecraft, width, this));
+        optionsList = layout.addToContents(new TallOptionsList(minecraft, width, this));
+        list = optionsList;
         addOptions();
     }
 
@@ -61,12 +67,34 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
                             ClientConfig.setShulkerBadgesEnabled(enabled);
                             updateResetButton();
                         });
-        list.addSmall(badgeToggle, shulkerToggle);
+        optionsList.addSmall(badgeToggle, shulkerToggle);
+
+        keyButton = Button.builder(editKeyBindingLabel(), button ->
+                        minecraft.gui.setScreen(new KeyBindsScreen(this, options)))
+                .width(310)
+                .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.edit_key_binding.description")))
+                .build();
+        optionsList.addBig(keyButton);
 
         guideWidget = new GuideWidget(310, 36, font);
-        ((TallOptionsList) list).addGuide(guideWidget);
+        optionsList.addGuide(guideWidget);
 
-        addSectionHeader(Component.translatable("bundle_badges.config.section.client"));
+        addSectionHeader(Component.translatable("bundle_badges.config.section.enhancements"));
+
+        Component sortingName = Component.translatable("bundle_badges.config.bundle_sorting");
+        sortToggle = CycleButton.onOffBuilder(ClientConfig.bundleSortingEnabled())
+                .withTooltip(value -> Tooltip.create(
+                        Component.translatable("bundle_badges.config.bundle_sorting.description")))
+                .create(0, 0, 150, 20, sortingName, (button, enabled) -> {
+                    ClientConfig.setBundleSortingEnabled(enabled);
+                    updateResetButton();
+                });
+        sortKeyButton = Button.builder(sortKeyBindingLabel(), button ->
+                        minecraft.gui.setScreen(new KeyBindsScreen(this, options)))
+                .width(150)
+                .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.sort_key_binding.description")))
+                .build();
+        optionsList.addSmall(sortToggle, sortKeyButton);
 
         Component detailsName = Component.translatable("bundle_badges.config.selected_item_details");
         detailsToggle = CycleButton.onOffBuilder(ClientConfig.selectedItemDetailsEnabled())
@@ -76,16 +104,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
                     ClientConfig.setSelectedItemDetailsEnabled(enabled);
                     updateResetButton();
                 });
-        list.addBig(detailsToggle);
-
-        addSectionHeader(Component.translatable("bundle_badges.config.section.controls"));
-
-        keyButton = Button.builder(keyBindingLabel(), button ->
-                        minecraft.gui.setScreen(new KeyBindsScreen(this, options)))
-                .width(310)
-                .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.key_binding.description")))
-                .build();
-        list.addBig(keyButton);
+        optionsList.addBig(detailsToggle);
     }
 
     @Override
@@ -104,10 +123,13 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     protected void repositionElements() {
         super.repositionElements();
         if (keyButton != null) {
-            keyButton.setMessage(keyBindingLabel());
+            keyButton.setMessage(editKeyBindingLabel());
+        }
+        if (sortKeyButton != null) {
+            sortKeyButton.setMessage(sortKeyBindingLabel());
         }
         if (guideWidget != null) {
-            guideWidget.updateMessage(guideMessage());
+            guideWidget.setMessage(guideMessage());
         }
     }
 
@@ -116,28 +138,30 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         minecraft.gui.setScreen(lastScreen);
     }
 
-    private Component keyBindingLabel() {
-        KeyMapping mapping = KeyMapping.get(EDIT_BADGE_KEY);
-        Component keyName = mapping != null
-                ? mapping.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.AQUA)
-                : Component.translatable("key.keyboard.unknown").withStyle(ChatFormatting.AQUA);
-        return Component.translatable("bundle_badges.config.key_binding", keyName);
+    private static Component editKeyBindingLabel() {
+        return Component.translatable("bundle_badges.config.edit_key_binding", boundKeyName(KeyBindings.EDIT_BADGE));
     }
 
-    private Component guideMessage() {
-        KeyMapping mapping = KeyMapping.get(EDIT_BADGE_KEY);
-        Component keyName = mapping != null
-                ? mapping.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.AQUA)
-                : Component.translatable("key.keyboard.unknown").withStyle(ChatFormatting.AQUA);
-        return Component.translatable("bundle_badges.config.guide", keyName);
+    private static Component sortKeyBindingLabel() {
+        return Component.translatable("bundle_badges.config.sort_key_binding", boundKeyName(KeyBindings.SORT_BUNDLE));
+    }
+
+    private static Component guideMessage() {
+        return Component.translatable("bundle_badges.config.guide", boundKeyName(KeyBindings.EDIT_BADGE));
+    }
+
+    private static Component boundKeyName(KeyMapping mapping) {
+        return mapping.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.AQUA);
     }
 
     private void resetDefaults() {
         ClientConfig.setBundleBadgesEnabled(true);
         ClientConfig.setShulkerBadgesEnabled(true);
+        ClientConfig.setBundleSortingEnabled(true);
         ClientConfig.setSelectedItemDetailsEnabled(true);
         badgeToggle.setValue(true);
         shulkerToggle.setValue(true);
+        sortToggle.setValue(true);
         detailsToggle.setValue(true);
         updateResetButton();
     }
@@ -145,12 +169,12 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     private void updateResetButton() {
         if (resetButton != null) {
             resetButton.active = !ClientConfig.bundleBadgesEnabled() || !ClientConfig.shulkerBadgesEnabled()
-                    || !ClientConfig.selectedItemDetailsEnabled();
+                    || !ClientConfig.bundleSortingEnabled() || !ClientConfig.selectedItemDetailsEnabled();
         }
     }
 
     private void addSectionHeader(Component message) {
-        ((TallOptionsList) list).addCompactHeader(new CompactHeaderWidget(310, message, font));
+        optionsList.addCompactHeader(new CompactHeaderWidget(310, message, font));
     }
 
     private static final class TallOptionsList extends OptionsList {
@@ -186,7 +210,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         }
 
         @Override
-        protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput narration) {
+        protected void updateWidgetNarration(NarrationElementOutput narration) {
             defaultButtonNarrationText(narration);
         }
     }
@@ -198,10 +222,6 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
             super(0, 0, width, height, Component.empty());
             this.font = font;
             this.active = false;
-        }
-
-        private void updateMessage(Component message) {
-            setMessage(message);
         }
 
         @Override
@@ -222,7 +242,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         }
 
         @Override
-        protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput narration) {
+        protected void updateWidgetNarration(NarrationElementOutput narration) {
             defaultButtonNarrationText(narration);
         }
     }

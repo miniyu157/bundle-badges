@@ -20,6 +20,7 @@ public final class ClientConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static boolean bundleBadges = true;
     private static boolean shulkerBadges = true;
+    private static boolean bundleSorting = true;
     private static boolean selectedItemDetails = true;
     private static boolean saveAllowed = true;
 
@@ -31,9 +32,7 @@ public final class ClientConfig {
     }
 
     static void load(Path path) {
-        bundleBadges = true;
-        shulkerBadges = true;
-        selectedItemDetails = true;
+        resetToDefaults();
         saveAllowed = true;
         try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             JsonElement root = JsonParser.parseReader(reader);
@@ -41,21 +40,24 @@ public final class ClientConfig {
                 throw new JsonParseException("Client config must be an object");
             }
             JsonObject config = root.getAsJsonObject();
-            boolean badges = readBoolean(config, "bundleBadges");
-            boolean shulkers = readBoolean(config, "shulkerBadges");
-            boolean details = readBoolean(config, "selectedItemDetails");
-            bundleBadges = badges;
-            shulkerBadges = shulkers;
-            selectedItemDetails = details;
+            bundleBadges = readBoolean(config, "bundleBadges");
+            shulkerBadges = readBoolean(config, "shulkerBadges");
+            bundleSorting = readBoolean(config, "bundleSorting");
+            selectedItemDetails = readBoolean(config, "selectedItemDetails");
         } catch (NoSuchFileException exception) {
             // A missing file uses the defaults until the first change.
         } catch (IOException | RuntimeException exception) {
-            bundleBadges = true;
-            shulkerBadges = true;
-            selectedItemDetails = true;
+            resetToDefaults();
             saveAllowed = false;
             BundleBadges.LOGGER.error("Failed to load client config {}; keeping defaults and preserving the file", path, exception);
         }
+    }
+
+    private static void resetToDefaults() {
+        bundleBadges = true;
+        shulkerBadges = true;
+        bundleSorting = true;
+        selectedItemDetails = true;
     }
 
     private static boolean readBoolean(JsonObject config, String key) {
@@ -84,6 +86,15 @@ public final class ClientConfig {
 
     public static void setShulkerBadgesEnabled(boolean enabled) {
         shulkerBadges = enabled;
+        save();
+    }
+
+    public static boolean bundleSortingEnabled() {
+        return bundleSorting;
+    }
+
+    public static void setBundleSortingEnabled(boolean enabled) {
+        bundleSorting = enabled;
         save();
     }
 
@@ -118,6 +129,7 @@ public final class ClientConfig {
         JsonObject config = new JsonObject();
         config.addProperty("bundleBadges", bundleBadges);
         config.addProperty("shulkerBadges", shulkerBadges);
+        config.addProperty("bundleSorting", bundleSorting);
         config.addProperty("selectedItemDetails", selectedItemDetails);
         try {
             Files.createDirectories(path.getParent());

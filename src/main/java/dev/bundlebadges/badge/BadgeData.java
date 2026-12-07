@@ -11,7 +11,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 
@@ -38,8 +37,7 @@ public final class BadgeData {
         }
     };
     public static final DataComponentType<ItemStackTemplate> COMPONENT = Registry.register(
-            BuiltInRegistries.DATA_COMPONENT_TYPE,
-            Identifier.fromNamespaceAndPath(BundleBadges.MOD_ID, "badge"),
+            BuiltInRegistries.DATA_COMPONENT_TYPE, BundleBadges.id("badge"),
             DataComponentType.<ItemStackTemplate>builder().persistent(CODEC)
                     .networkSynchronized(STREAM_CODEC).build());
 

@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "ContainerScreenAccess",
+    "KeyboardHandlerMixin",
     "MouseHandlerMixin",
     "BundlePreviewMixin",
     "ItemInteractionsPreviewMixin"

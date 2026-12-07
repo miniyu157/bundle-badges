@@ -1,5 +1,8 @@
 package dev.bundlebadges.badge;
 
+import static dev.bundlebadges.test.TestSupport.check;
+import static dev.bundlebadges.test.TestSupport.same;
+
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -17,10 +20,11 @@ import net.minecraft.world.item.crafting.TransmuteRecipe;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 
-final class ShulkerBadgeTest {
-    private static int assertions;
+public final class ShulkerBadgeTest {
+    private ShulkerBadgeTest() {
+    }
 
-    static void run() {
+    public static void run() {
         List<Item> items = new ArrayList<>();
         items.add(Items.SHULKER_BOX);
         items.addAll(Items.DYED_SHULKER_BOX.asList());
@@ -29,7 +33,6 @@ final class ShulkerBadgeTest {
             persistence(item);
         }
         dropBoundaries();
-        System.out.println("Shulker badge tests passed: " + assertions + " assertions");
     }
 
     private static ItemStack marker() {
@@ -134,16 +137,5 @@ final class ShulkerBadgeTest {
         check(!stacked.has(BadgeData.COMPONENT), "Custom stacked drops do not duplicate badges");
         ShulkerBadgeDrops.copyBadge(null, List.of(drop));
         check(!drop.has(BadgeData.COMPONENT), "Missing block entity creates no badge");
-    }
-
-    private static void same(ItemStack actual, ItemStack expected, String message) {
-        check(ItemStack.matches(actual, expected), message);
-    }
-
-    private static void check(boolean value, String message) {
-        assertions++;
-        if (!value) {
-            throw new AssertionError(message);
-        }
     }
 }

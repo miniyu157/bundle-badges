@@ -51,37 +51,34 @@ tasks.named('sourcesJar') {
 }
 
 sourceSets {
-    badgeTest {
+    commonTest {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += output + compileClasspath + sourceSets.main.runtimeClasspath
     }
+    clientTest {
+        compileClasspath += sourceSets.commonTest.output + sourceSets.client.output + sourceSets.client.compileClasspath
+        runtimeClasspath += output + compileClasspath + sourceSets.client.runtimeClasspath
+    }
 }
 
-tasks.register('badgeTest', JavaExec) {
-    dependsOn badgeTestClasses
-    classpath = sourceSets.badgeTest.runtimeClasspath
-    mainClass = 'dev.bundlebadges.badge.BadgeExchangeTest'
+tasks.register('commonTest', JavaExec) {
+    dependsOn commonTestClasses
+    classpath = sourceSets.commonTest.runtimeClasspath
+    mainClass = 'dev.bundlebadges.test.CommonTests'
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
-sourceSets {
-    previewTest {
-        compileClasspath += sourceSets.badgeTest.output + sourceSets.client.output + sourceSets.client.compileClasspath
-        runtimeClasspath += output + compileClasspath + sourceSets.client.runtimeClasspath
-    }
-}
-
-tasks.register('previewTest', JavaExec) {
-    dependsOn previewTestClasses, badgeTestClasses
-    classpath = sourceSets.previewTest.runtimeClasspath
-    mainClass = 'dev.bundlebadges.client.preview.SelectedItemDetailsTest'
+tasks.register('clientTest', JavaExec) {
+    dependsOn clientTestClasses, commonTestClasses
+    classpath = sourceSets.clientTest.runtimeClasspath
+    mainClass = 'dev.bundlebadges.test.ClientTests'
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
 tasks.named('check') {
-    dependsOn 'badgeTest', 'previewTest'
+    dependsOn 'commonTest', 'clientTest'
 }
