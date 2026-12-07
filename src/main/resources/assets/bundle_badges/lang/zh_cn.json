@@ -25,7 +25,7 @@
   "bundle_badges.config.reset_defaults.description": "按键绑定的默认值仍需前往原版按键绑定界面重置",
   "bundle_badges.error.stale": "物品栏状态已改变，请重试",
   "bundle_badges.error.disabled": "角标功能已关闭，仅可空手取下已有角标",
-  "bundle_badges.error.invalid_badge": "非空容器和已有角标的物品不能作为角标",
+  "bundle_badges.error.invalid_badge": "非空容器、潜影盒等不能放入容器的物品，以及已有角标的物品不能作为角标",
   "bundle_badges.error.no_space": "背包空间不足，无法归还原角标物品",
   "bundle_badges.error.invalid": "无法在此槽位编辑角标",
   "bundle_badges.error.unsupported": "角标编辑需要服务端安装 Bundle Badges，且玩家处于生存或冒险模式",

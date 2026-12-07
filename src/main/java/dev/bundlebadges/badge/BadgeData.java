@@ -48,7 +48,9 @@ public final class BadgeData {
     }
 
     public static boolean canUseAsBadge(ItemStack stack) {
-        if (stack.has(COMPONENT)) {
+        // The badge is stored inside its target, so items that refuse to enter containers, such as shulker boxes
+        // and modded backpacks, would otherwise be smuggled into one.
+        if (!stack.getItem().canFitInsideContainerItems() || stack.has(COMPONENT)) {
             return false;
         }
         var bundle = stack.get(DataComponents.BUNDLE_CONTENTS);

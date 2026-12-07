@@ -221,21 +221,26 @@ public final class BadgeExchangeTest {
         same(fullBundle, fullBundleBefore, "Rejected container retains contents");
         same(target, original, "Rejected container leaves previous badge untouched");
         ItemStack emptyShulker = new ItemStack(Items.SHULKER_BOX);
-        check(BadgeData.canUseAsBadge(emptyShulker), "Empty shulker accepted");
-        emptyShulker.set(DataComponents.CONTAINER,
+        check(!BadgeData.canUseAsBadge(emptyShulker), "Item that cannot enter containers rejected even when empty");
+        check(BadgeExchange.plan(target, emptyShulker, List.of(), -1).isEmpty(),
+                "Item that cannot enter containers rejected before exchange");
+        ItemStack emptyChest = new ItemStack(Items.CHEST);
+        emptyChest.set(DataComponents.CONTAINER,
                 net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, ItemStack.EMPTY)));
-        check(BadgeData.canUseAsBadge(emptyShulker), "Empty container component accepted");
-        same(plan(target, emptyShulker, List.of(), -1).target().get(BadgeData.COMPONENT).create(),
-                emptyShulker, "Empty shulker can replace badge");
-        ItemStack fullShulker = emptyShulker.copy();
-        fullShulker.set(DataComponents.CONTAINER,
+        check(BadgeData.canUseAsBadge(emptyChest), "Empty container component accepted");
+        same(plan(target, emptyChest, List.of(), -1).target().get(BadgeData.COMPONENT).create(),
+                emptyChest, "Empty container can replace badge");
+        ItemStack fullChest = emptyChest.copy();
+        fullChest.set(DataComponents.CONTAINER,
                 net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, new ItemStack(Items.STONE))));
-        check(!BadgeData.canUseAsBadge(fullShulker), "Occupied non-first container slot rejected");
-        check(BadgeExchange.plan(target, fullShulker, List.of(ItemStack.EMPTY), -1).isEmpty(),
-                "Non-empty shulker rejected before exchange");
+        check(!BadgeData.canUseAsBadge(fullChest), "Occupied non-first container slot rejected");
+        check(BadgeExchange.plan(target, fullChest, List.of(ItemStack.EMPTY), -1).isEmpty(),
+                "Non-empty container rejected before exchange");
+        ItemStack fullShulker = new ItemStack(Items.SHULKER_BOX);
+        fullShulker.set(DataComponents.CONTAINER, fullChest.get(DataComponents.CONTAINER));
         ItemStack legacy = badged(fullShulker);
         same(plan(legacy, ItemStack.EMPTY, List.of(), -1).carried(), fullShulker,
-                "Existing non-empty container badge can be recovered");
+                "Existing ineligible badge can still be recovered");
         ItemStack markedItem = new ItemStack(Items.STONE);
         markedItem.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.DIAMOND)));
         check(!BadgeData.canUseAsBadge(markedItem), "Badge component rejected on any item type");

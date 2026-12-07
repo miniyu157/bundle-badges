@@ -25,7 +25,7 @@
   "bundle_badges.config.reset_defaults.description": "Keybind defaults must still be reset in the vanilla Key Binds screen.",
   "bundle_badges.error.stale": "Inventory changed. Please try again.",
   "bundle_badges.error.disabled": "Badges for this item type are disabled; only retrieval with an empty cursor is allowed.",
-  "bundle_badges.error.invalid_badge": "Non-empty containers and items with a badge cannot be used as badges.",
+  "bundle_badges.error.invalid_badge": "Non-empty containers, items that cannot be stored in containers (such as shulker boxes), and items with a badge cannot be used as badges.",
   "bundle_badges.error.no_space": "Not enough inventory space to return the previous badge.",
   "bundle_badges.error.invalid": "Cannot edit a badge in this slot.",
   "bundle_badges.error.unsupported": "Badge editing requires Bundle Badges on the server and Survival or Adventure mode.",
