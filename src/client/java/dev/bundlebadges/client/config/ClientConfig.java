@@ -7,7 +7,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import dev.bundlebadges.BundleBadges;
-import dev.bundlebadges.badge.BadgeTarget;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -18,8 +17,7 @@ import java.nio.file.Path;
 
 public final class ClientConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static boolean bundleBadges = true;
-    private static boolean shulkerBadges = true;
+    private static boolean badges = true;
     private static boolean bundleSorting = true;
     private static boolean selectedItemDetails = true;
     private static boolean saveAllowed = true;
@@ -40,8 +38,7 @@ public final class ClientConfig {
                 throw new JsonParseException("Client config must be an object");
             }
             JsonObject config = root.getAsJsonObject();
-            bundleBadges = readBoolean(config, "bundleBadges");
-            shulkerBadges = readBoolean(config, "shulkerBadges");
+            badges = readBoolean(config, "badges");
             bundleSorting = readBoolean(config, "bundleSorting");
             selectedItemDetails = readBoolean(config, "selectedItemDetails");
         } catch (NoSuchFileException exception) {
@@ -54,8 +51,7 @@ public final class ClientConfig {
     }
 
     private static void resetToDefaults() {
-        bundleBadges = true;
-        shulkerBadges = true;
+        badges = true;
         bundleSorting = true;
         selectedItemDetails = true;
     }
@@ -71,21 +67,12 @@ public final class ClientConfig {
         return value.getAsBoolean();
     }
 
-    public static boolean bundleBadgesEnabled() {
-        return bundleBadges;
+    public static boolean badgesEnabled() {
+        return badges;
     }
 
-    public static void setBundleBadgesEnabled(boolean enabled) {
-        bundleBadges = enabled;
-        save();
-    }
-
-    public static boolean shulkerBadgesEnabled() {
-        return shulkerBadges;
-    }
-
-    public static void setShulkerBadgesEnabled(boolean enabled) {
-        shulkerBadges = enabled;
+    public static void setBadgesEnabled(boolean enabled) {
+        badges = enabled;
         save();
     }
 
@@ -96,13 +83,6 @@ public final class ClientConfig {
     public static void setBundleSortingEnabled(boolean enabled) {
         bundleSorting = enabled;
         save();
-    }
-
-    public static boolean badgeEditingEnabled(BadgeTarget target) {
-        return switch (target) {
-            case BUNDLE -> bundleBadges;
-            case SHULKER_BOX -> shulkerBadges;
-        };
     }
 
     public static boolean selectedItemDetailsEnabled() {
@@ -127,8 +107,7 @@ public final class ClientConfig {
             return;
         }
         JsonObject config = new JsonObject();
-        config.addProperty("bundleBadges", bundleBadges);
-        config.addProperty("shulkerBadges", shulkerBadges);
+        config.addProperty("badges", badges);
         config.addProperty("bundleSorting", bundleSorting);
         config.addProperty("selectedItemDetails", selectedItemDetails);
         try {

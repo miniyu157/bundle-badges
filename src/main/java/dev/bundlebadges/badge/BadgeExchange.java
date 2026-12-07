@@ -15,7 +15,7 @@ public final class BadgeExchange {
 
     public static Optional<Plan> plan(ItemStack target, ItemStack carried,
                                       List<ItemStack> inventory, int excludedSlot) {
-        if (BadgeTarget.of(target).isEmpty() || target.getCount() != 1
+        if (!BadgeTarget.is(target) || target.getCount() != 1
                 || !carried.isEmpty() && !BadgeData.canUseAsBadge(carried)) {
             return Optional.empty();
         }

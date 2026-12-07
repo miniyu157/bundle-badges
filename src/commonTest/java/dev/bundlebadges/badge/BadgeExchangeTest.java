@@ -36,17 +36,13 @@ public final class BadgeExchangeTest {
     }
 
     private static void badgeTargets() {
-        check(BadgeTarget.of(new ItemStack(Items.BUNDLE)).orElseThrow() == BadgeTarget.BUNDLE,
-                "Vanilla bundles are badge targets");
-        check(BadgeTarget.of(new ItemStack(Items.DYED_BUNDLE.red())).orElseThrow() == BadgeTarget.BUNDLE,
-                "Dyed vanilla bundles are badge targets");
-        check(BadgeTarget.of(new ItemStack(Items.SHULKER_BOX)).orElseThrow() == BadgeTarget.SHULKER_BOX,
-                "Undyed shulker box is a badge target");
+        check(BadgeTarget.is(new ItemStack(Items.BUNDLE)), "Vanilla bundles are badge targets");
+        check(BadgeTarget.is(new ItemStack(Items.DYED_BUNDLE.red())), "Dyed vanilla bundles are badge targets");
+        check(BadgeTarget.is(new ItemStack(Items.SHULKER_BOX)), "Undyed shulker box is a badge target");
         for (var item : Items.DYED_SHULKER_BOX.asList()) {
-            check(BadgeTarget.of(new ItemStack(item)).orElseThrow() == BadgeTarget.SHULKER_BOX,
-                    "Every dyed vanilla shulker box is a badge target");
+            check(BadgeTarget.is(new ItemStack(item)), "Every dyed vanilla shulker box is a badge target");
         }
-        check(BadgeTarget.of(new ItemStack(Items.STONE)).isEmpty(), "Ordinary item is not a badge target");
+        check(!BadgeTarget.is(new ItemStack(Items.STONE)), "Ordinary item is not a badge target");
 
         ItemStack badge = new ItemStack(Items.DIAMOND);
         for (var item : allShulkerItems()) {

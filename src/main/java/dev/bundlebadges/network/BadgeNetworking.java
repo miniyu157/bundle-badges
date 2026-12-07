@@ -46,7 +46,7 @@ public final class BadgeNetworking {
         }
         Slot slot = menu.getSlot(request.slotId());
         ItemStack target = slot.getItem();
-        if (BadgeTarget.of(target).isEmpty() || target.getCount() != 1) {
+        if (!BadgeTarget.is(target) || target.getCount() != 1) {
             return INVALID;
         }
         if (!menu.getCarried().isEmpty() && !BadgeData.canUseAsBadge(menu.getCarried())) {

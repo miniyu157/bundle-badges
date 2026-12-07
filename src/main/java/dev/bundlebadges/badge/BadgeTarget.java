@@ -1,6 +1,5 @@
 package dev.bundlebadges.badge;
 
-import java.util.Optional;
 import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -8,19 +7,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
-public enum BadgeTarget {
-    BUNDLE,
-    SHULKER_BOX;
+public final class BadgeTarget {
+    private BadgeTarget() {
+    }
 
-    public static Optional<BadgeTarget> of(ItemStack stack) {
+    public static boolean is(ItemStack stack) {
         Item item = stack.getItem();
-        if (item instanceof BundleItem) {
-            return Optional.of(BUNDLE);
-        }
-        if (isVanillaShulkerItem(item)) {
-            return Optional.of(SHULKER_BOX);
-        }
-        return Optional.empty();
+        return item instanceof BundleItem || isVanillaShulkerItem(item);
     }
 
     public static boolean isVanillaShulkerBlock(Block block) {

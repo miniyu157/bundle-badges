@@ -59,16 +59,12 @@ public final class BadgeInput {
             return false;
         }
         HoveredSlot hovered = HoveredSlot.find(client);
-        if (hovered == null) {
-            return false;
-        }
-        var target = BadgeTarget.of(hovered.slot().getItem());
-        if (target.isEmpty()) {
+        if (hovered == null || !BadgeTarget.is(hovered.slot().getItem())) {
             return false;
         }
         CONSUMED_BUTTONS.add(code);
         var menu = hovered.menu();
-        if (!ClientConfig.badgeEditingEnabled(target.get())) {
+        if (!ClientConfig.badgesEnabled()) {
             if (!menu.getCarried().isEmpty()) {
                 ScreenErrorMessage.show(Component.translatable("bundle_badges.error.disabled"));
                 return true;

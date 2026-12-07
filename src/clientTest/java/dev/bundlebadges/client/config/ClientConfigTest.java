@@ -3,7 +3,6 @@ package dev.bundlebadges.client.config;
 import static dev.bundlebadges.test.TestSupport.check;
 
 import com.google.gson.JsonParser;
-import dev.bundlebadges.badge.BadgeTarget;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,45 +19,27 @@ public final class ClientConfigTest {
             check(allEnabled(), "Missing config enables all features");
             Files.writeString(path, "{\"selectedItemDetails\":false}");
             ClientConfig.load(path);
-            check(ClientConfig.bundleBadgesEnabled() && ClientConfig.shulkerBadgesEnabled()
-                            && ClientConfig.bundleSortingEnabled() && !ClientConfig.selectedItemDetailsEnabled(),
-                    "Legacy config preserves details choice and enables new features");
-            Files.writeString(path, "{\"bundleBadges\":false,\"selectedItemDetails\":false}");
-            ClientConfig.load(path);
-            check(!ClientConfig.bundleBadgesEnabled() && ClientConfig.shulkerBadgesEnabled()
-                            && ClientConfig.bundleSortingEnabled() && !ClientConfig.selectedItemDetailsEnabled(),
-                    "Two-option config defaults new features on without changing old choices");
-            Files.writeString(path, "{\"bundleBadges\":false,\"shulkerBadges\":false,\"selectedItemDetails\":false}");
-            ClientConfig.load(path);
-            check(!ClientConfig.bundleBadgesEnabled() && !ClientConfig.shulkerBadgesEnabled()
-                            && ClientConfig.bundleSortingEnabled() && !ClientConfig.selectedItemDetailsEnabled(),
-                    "Three-option config enables sorting without changing old choices");
+            check(optionsMatch(true, true, false), "Absent fields default to enabled without changing saved choices");
             ClientConfig.save(path);
-            var migrated = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
-            check(!migrated.get("bundleBadges").getAsBoolean() && !migrated.get("shulkerBadges").getAsBoolean()
-                            && migrated.get("bundleSorting").getAsBoolean()
-                            && !migrated.get("selectedItemDetails").getAsBoolean(),
-                    "Saving persists the migrated sorting preference");
+            var saved = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+            check(saved.get("badges").getAsBoolean() && saved.get("bundleSorting").getAsBoolean()
+                            && !saved.get("selectedItemDetails").getAsBoolean(),
+                    "Saving writes every option");
             for (boolean badges : new boolean[]{false, true}) {
-                for (boolean shulkers : new boolean[]{false, true}) {
-                    for (boolean sorting : new boolean[]{false, true}) {
-                        for (boolean details : new boolean[]{false, true}) {
-                            Files.writeString(path, "{\"bundleBadges\":" + badges + ",\"shulkerBadges\":" + shulkers
-                                    + ",\"bundleSorting\":" + sorting + ",\"selectedItemDetails\":" + details + "}");
-                            ClientConfig.load(path);
-                            check(optionsMatch(badges, shulkers, sorting, details), "Four options load independently");
-                            check(ClientConfig.badgeEditingEnabled(BadgeTarget.BUNDLE) == badges
-                                            && ClientConfig.badgeEditingEnabled(BadgeTarget.SHULKER_BOX) == shulkers,
-                                    "Each target uses its own preference");
-                            ClientConfig.save(path);
-                            ClientConfig.load(path);
-                            check(optionsMatch(badges, shulkers, sorting, details), "All option combinations survive reload");
-                        }
+                for (boolean sorting : new boolean[]{false, true}) {
+                    for (boolean details : new boolean[]{false, true}) {
+                        Files.writeString(path, "{\"badges\":" + badges + ",\"bundleSorting\":" + sorting
+                                + ",\"selectedItemDetails\":" + details + "}");
+                        ClientConfig.load(path);
+                        check(optionsMatch(badges, sorting, details), "Options load independently");
+                        ClientConfig.save(path);
+                        ClientConfig.load(path);
+                        check(optionsMatch(badges, sorting, details), "All option combinations survive reload");
                     }
                 }
             }
-            for (String invalid : new String[]{"{", "[]", "{\"shulkerBadges\":\"false\"}",
-                    "{\"bundleBadges\":false,\"shulkerBadges\":false,\"bundleSorting\":0,\"selectedItemDetails\":0}"}) {
+            for (String invalid : new String[]{"{", "[]", "{\"badges\":\"false\"}",
+                    "{\"badges\":false,\"bundleSorting\":0,\"selectedItemDetails\":0}"}) {
                 Files.writeString(path, invalid);
                 ClientConfig.load(path);
                 check(allEnabled(), "Invalid config restores all defaults");
@@ -78,12 +59,11 @@ public final class ClientConfigTest {
     }
 
     private static boolean allEnabled() {
-        return optionsMatch(true, true, true, true);
+        return optionsMatch(true, true, true);
     }
 
-    private static boolean optionsMatch(boolean badges, boolean shulkers, boolean sorting, boolean details) {
-        return ClientConfig.bundleBadgesEnabled() == badges && ClientConfig.shulkerBadgesEnabled() == shulkers
-                && ClientConfig.bundleSortingEnabled() == sorting
+    private static boolean optionsMatch(boolean badges, boolean sorting, boolean details) {
+        return ClientConfig.badgesEnabled() == badges && ClientConfig.bundleSortingEnabled() == sorting
                 && ClientConfig.selectedItemDetailsEnabled() == details;
     }
 }

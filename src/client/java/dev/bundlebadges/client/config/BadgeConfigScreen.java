@@ -27,10 +27,9 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
 
     private TallOptionsList optionsList;
     private CycleButton<Boolean> badgeToggle;
-    private CycleButton<Boolean> shulkerToggle;
     private CycleButton<Boolean> sortToggle;
     private CycleButton<Boolean> detailsToggle;
-    private Button keyButton;
+    private Button modifierKeyButton;
     private Button sortKeyButton;
     private Button resetButton;
     private GuideWidget guideWidget;
@@ -50,31 +49,20 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     protected void addOptions() {
         addSectionHeader(Component.translatable("bundle_badges.config.section.badges"));
 
-        Component badgesName = Component.translatable("bundle_badges.config.bundle_badges");
-        badgeToggle = CycleButton.onOffBuilder(ClientConfig.bundleBadgesEnabled())
+        Component badgesName = Component.translatable("bundle_badges.config.badges");
+        badgeToggle = CycleButton.onOffBuilder(ClientConfig.badgesEnabled())
                 .withTooltip(value -> Tooltip.create(
-                        Component.translatable("bundle_badges.config.bundle_badges.description")))
+                        Component.translatable("bundle_badges.config.badges.description")))
                 .create(0, 0, 150, 20, badgesName, (button, enabled) -> {
-                    ClientConfig.setBundleBadgesEnabled(enabled);
+                    ClientConfig.setBadgesEnabled(enabled);
                     updateResetButton();
                 });
-
-        shulkerToggle = CycleButton.onOffBuilder(ClientConfig.shulkerBadgesEnabled())
-                .withTooltip(value -> Tooltip.create(
-                        Component.translatable("bundle_badges.config.shulker_badges.description")))
-                .create(0, 0, 150, 20, Component.translatable("bundle_badges.config.shulker_badges"),
-                        (button, enabled) -> {
-                            ClientConfig.setShulkerBadgesEnabled(enabled);
-                            updateResetButton();
-                        });
-        optionsList.addSmall(badgeToggle, shulkerToggle);
-
-        keyButton = Button.builder(editKeyBindingLabel(), button ->
+        modifierKeyButton = Button.builder(modifierKeyLabel(), button ->
                         minecraft.gui.setScreen(new KeyBindsScreen(this, options)))
-                .width(310)
-                .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.edit_key_binding.description")))
+                .width(150)
+                .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.modifier_key.description")))
                 .build();
-        optionsList.addBig(keyButton);
+        optionsList.addSmall(badgeToggle, modifierKeyButton);
 
         guideWidget = new GuideWidget(310, 36, font);
         optionsList.addGuide(guideWidget);
@@ -122,8 +110,8 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     @Override
     protected void repositionElements() {
         super.repositionElements();
-        if (keyButton != null) {
-            keyButton.setMessage(editKeyBindingLabel());
+        if (modifierKeyButton != null) {
+            modifierKeyButton.setMessage(modifierKeyLabel());
         }
         if (sortKeyButton != null) {
             sortKeyButton.setMessage(sortKeyBindingLabel());
@@ -138,8 +126,8 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         minecraft.gui.setScreen(lastScreen);
     }
 
-    private static Component editKeyBindingLabel() {
-        return Component.translatable("bundle_badges.config.edit_key_binding", boundKeyName(KeyBindings.EDIT_BADGE));
+    private static Component modifierKeyLabel() {
+        return Component.translatable("bundle_badges.config.modifier_key", boundKeyName(KeyBindings.EDIT_BADGE));
     }
 
     private static Component sortKeyBindingLabel() {
@@ -155,12 +143,10 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     }
 
     private void resetDefaults() {
-        ClientConfig.setBundleBadgesEnabled(true);
-        ClientConfig.setShulkerBadgesEnabled(true);
+        ClientConfig.setBadgesEnabled(true);
         ClientConfig.setBundleSortingEnabled(true);
         ClientConfig.setSelectedItemDetailsEnabled(true);
         badgeToggle.setValue(true);
-        shulkerToggle.setValue(true);
         sortToggle.setValue(true);
         detailsToggle.setValue(true);
         updateResetButton();
@@ -168,8 +154,8 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
 
     private void updateResetButton() {
         if (resetButton != null) {
-            resetButton.active = !ClientConfig.bundleBadgesEnabled() || !ClientConfig.shulkerBadgesEnabled()
-                    || !ClientConfig.bundleSortingEnabled() || !ClientConfig.selectedItemDetailsEnabled();
+            resetButton.active = !ClientConfig.badgesEnabled() || !ClientConfig.bundleSortingEnabled()
+                    || !ClientConfig.selectedItemDetailsEnabled();
         }
     }
 

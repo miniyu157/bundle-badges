@@ -19,7 +19,7 @@ public final class BundleBadgesClient implements ClientModInitializer {
         BundleSortInput.initialize();
         ExtractItemDecorationsCallback.EVENT.register((graphics, font, stack, x, y) -> {
             var badge = stack.get(BadgeData.COMPONENT);
-            if (BadgeTarget.of(stack).isEmpty() || badge == null) {
+            if (!BadgeTarget.is(stack) || badge == null) {
                 return;
             }
             var pose = graphics.pose();
@@ -34,7 +34,7 @@ public final class BundleBadgesClient implements ClientModInitializer {
         });
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             var badge = stack.get(BadgeData.COMPONENT);
-            if (BadgeTarget.of(stack).isPresent() && badge != null) {
+            if (BadgeTarget.is(stack) && badge != null) {
                 lines.add(Component.translatable("bundle_badges.tooltip.badge", badge.create().getHoverName()));
             }
         });
