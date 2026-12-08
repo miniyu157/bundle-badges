@@ -138,6 +138,8 @@ Bundle Badges 是一个 Fabric 模组，提供以下功能:
 
 构建产物位于 `build/libs/`，带 `-sources` 后缀的是源码包，不应放入 mods 目录。`build` 会同时运行逻辑测试，也可以通过 `./gradlew commonTest clientTest` 单独运行。逻辑测试不启动游戏，实机验收步骤见 [docs/TESTING.md](docs/TESTING.md)。
 
+Modrinth 的中英文宣传图可通过 Python 脚本重新生成。资源准备和运行命令见 [宣传图生成指南](tools/showcase/README.md)。
+
 ## 许可证
 
 采用 [MIT 许可证](LICENSE)。
