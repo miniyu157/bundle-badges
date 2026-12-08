@@ -34,8 +34,9 @@ TRANSLATIONS = {
         'effects': ['Slowness IV (0:05)', 'Resistance III (0:05)'],
         'hints': [
             (['L-Alt', '+', 'Right Click'], 'Edit Badge'),
-            (['R'], 'Sort Bundle'),
-            (['G'], 'Gather into Bundle'),
+            (['R'], 'Sort'),
+            (['G'], 'Gather'),
+            (['Shift', '+', 'G'], 'Deposit'),
         ],
     },
     'zh': {
@@ -51,6 +52,7 @@ TRANSLATIONS = {
             (['左 Alt', '+', '右键'], '编辑角标'),
             (['R'], '整理收纳袋'),
             (['G'], '收拢至收纳袋'),
+            (['Shift', '+', 'G'], '放回容器'),
         ],
     },
 }
@@ -270,7 +272,8 @@ def draw_key_hints(cv, hints):
     def hint_row(draw, x, y):
         for i, part in enumerate(parts):
             if i:
-                x += 18
+                # The last two hints share the same binding.
+                x += 10 if i == len(parts) - 1 else 18
             for k in part:
                 if isinstance(k, tuple):
                     x += 5
