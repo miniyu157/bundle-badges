@@ -1,5 +1,6 @@
 package dev.bundlebadges.test;
 
+import dev.bundlebadges.client.BundleKeyActionsTest;
 import dev.bundlebadges.client.config.ClientConfigTest;
 import dev.bundlebadges.client.preview.BundleWeightHintsTest;
 import dev.bundlebadges.client.preview.SelectedItemDetailsTest;
@@ -13,5 +14,6 @@ public final class ClientTests {
         TestSupport.runSuite("Selected item detail", SelectedItemDetailsTest::run);
         TestSupport.runSuite("Bundle weight hint", BundleWeightHintsTest::run);
         TestSupport.runSuite("Client config", ClientConfigTest::run);
+        TestSupport.runSuite("Bundle key chords", BundleKeyActionsTest::run);
     }
 }

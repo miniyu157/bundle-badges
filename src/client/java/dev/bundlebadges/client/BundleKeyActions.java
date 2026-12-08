@@ -1,9 +1,11 @@
 package dev.bundlebadges.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.client.compat.InventoryProfilesCompat;
 import dev.bundlebadges.client.config.ClientConfig;
 import dev.bundlebadges.gathering.GatherScope;
+import dev.bundlebadges.network.BundleDumpRequest;
 import dev.bundlebadges.network.BundleGatherRequest;
 import dev.bundlebadges.network.BundleGatherResult;
 import dev.bundlebadges.network.BundleSortRequest;
@@ -23,14 +25,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The keys for bundle sorting and gathering. Both act on the bundle on the cursor when it holds a non-empty one, and
- * on the hovered bundle otherwise.
+ * Bundle sorting and transfers act on the bundle on the cursor when it holds a non-empty one, and on the hovered
+ * bundle otherwise.
  */
 public final class BundleKeyActions {
     private static final BundleKeyAction SORT = new BundleKeyAction(KeyBindings.SORT_BUNDLE,
-            ClientConfig::bundleSortingEnabled, BundleKeyActions::sortTarget);
+            ClientConfig::bundleSortingEnabled, (client, shifted) -> sortTarget(client));
     private static final BundleKeyAction GATHER = new BundleKeyAction(KeyBindings.GATHER_BUNDLE,
-            ClientConfig::bundleGatheringEnabled, BundleKeyActions::gatherTarget);
+            ClientConfig::bundleGatheringEnabled, BundleKeyActions::transferTarget);
 
     private BundleKeyActions() {
     }
@@ -47,11 +49,21 @@ public final class BundleKeyActions {
     }
 
     public static boolean onKeyPress(long window, int action, KeyEvent event) {
-        return SORT.onKeyPress(window, action, event) || GATHER.onKeyPress(window, action, event);
+        if (action != InputConstants.PRESS) {
+            return GATHER.onKeyPress(window, action, event, false) || SORT.onKeyPress(window, action, event, false);
+        }
+        if (BundleKeyAction.hasAdditionalShift(event)) {
+            return GATHER.onKeyPress(window, action, event, true) || SORT.onKeyPress(window, action, event, false);
+        }
+        return SORT.onKeyPress(window, action, event, false) || GATHER.onKeyPress(window, action, event, false);
     }
 
     public static boolean onButton(long window, MouseButtonInfo button, int action) {
-        return SORT.onButton(window, button, action) || GATHER.onButton(window, button, action);
+        if (action != InputConstants.PRESS || button.hasShiftDown()) {
+            return GATHER.onButton(window, button, action, button.hasShiftDown())
+                    || SORT.onButton(window, button, action, false);
+        }
+        return SORT.onButton(window, button, action, false) || GATHER.onButton(window, button, action, false);
     }
 
     // A carried bundle is sorted wherever the cursor is.
@@ -76,9 +88,7 @@ public final class BundleKeyActions {
                 new BundleSortRequest(requestId, menu.containerId, menu.getStateId(), hovered.slotId(), hash));
     }
 
-    // A carried bundle gathers from the container of the hovered slot. Gathering from the player inventory needs its
-    // Inventory Profiles Next locks to be known.
-    private static BundleKeyAction.Target gatherTarget(Minecraft client) {
+    private static BundleKeyAction.Target transferTarget(Minecraft client, boolean dump) {
         HoveredSlot hovered = HoveredSlot.find(client);
         if (hovered == null) {
             return null;
@@ -95,6 +105,11 @@ public final class BundleKeyActions {
         }
         HashedStack hash = hash(client, bundle);
         long lockedSlots = locked.orElse(0);
+        if (dump) {
+            return target(hovered.screen(), BundleDumpRequest.TYPE, requestId ->
+                    new BundleDumpRequest(requestId, menu.containerId, menu.getStateId(), hovered.slotId(), fromCarried,
+                            hash, lockedSlots));
+        }
         if (fromCarried) {
             return target(hovered.screen(), CarriedBundleGatherRequest.TYPE, requestId ->
                     new CarriedBundleGatherRequest(requestId, menu.containerId, menu.getStateId(), hovered.slotId(),

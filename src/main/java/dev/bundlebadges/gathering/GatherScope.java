@@ -19,7 +19,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Which slots gathering draws from. The scope is anchored on a slot: the one holding the bundle, or the hovered slot
+ * Container scope for gathering and dumping. The anchor is the slot holding the bundle, or the hovered slot
  * when the bundle is on the cursor.
  */
 public final class GatherScope {
@@ -66,27 +66,47 @@ public final class GatherScope {
      * not. Empty when gathering is not supported for the anchor.
      */
     public static Optional<List<Slot>> sources(AbstractContainerMenu menu, Slot anchor, Player player, long lockMask) {
+        return accessibleSlots(menu, anchor, player, lockMask).map(slots -> {
+            List<Slot> partial = new ArrayList<>();
+            List<Slot> full = new ArrayList<>();
+            for (Slot slot : slots) {
+                ItemStack item = slot.getItem();
+                if (!item.isEmpty()) {
+                    (item.getCount() < item.getMaxStackSize() ? partial : full).add(slot);
+                }
+            }
+            Comparator<Slot> fromEnd = Comparator.comparingInt(Slot::getContainerSlot).reversed();
+            partial.sort(fromEnd);
+            full.sort(fromEnd);
+            partial.addAll(full);
+            return partial;
+        });
+    }
+
+    /** Slots in menu order, including empty slots. Placement rules depend on the item being dumped. */
+    public static Optional<List<Slot>> destinations(AbstractContainerMenu menu, Slot anchor, Player player,
+                                                     long lockMask, Slot bundleSlot) {
+        return accessibleSlots(menu, anchor, player, lockMask).map(slots -> slots.stream()
+                .filter(slot -> bundleSlot == null || slot.container != bundleSlot.container
+                        || slot.getContainerSlot() != bundleSlot.getContainerSlot())
+                .toList());
+    }
+
+    private static Optional<List<Slot>> accessibleSlots(AbstractContainerMenu menu, Slot anchor, Player player,
+                                                        long lockMask) {
         Optional<Predicate<Slot>> scope = scope(menu, anchor, player);
         if (scope.isEmpty()) {
             return Optional.empty();
         }
-        List<Slot> partial = new ArrayList<>();
-        List<Slot> full = new ArrayList<>();
+        List<Slot> slots = new ArrayList<>();
         for (Slot slot : menu.slots) {
             if (!scope.get().test(slot) || !slot.isActive() || slot.isFake() || !slot.mayPickup(player)
                     || slot.container == player.getInventory() && isLocked(lockMask, slot.getContainerSlot())) {
                 continue;
             }
-            ItemStack item = slot.getItem();
-            if (!item.isEmpty()) {
-                (item.getCount() < item.getMaxStackSize() ? partial : full).add(slot);
-            }
+            slots.add(slot);
         }
-        Comparator<Slot> fromEnd = Comparator.comparingInt(Slot::getContainerSlot).reversed();
-        partial.sort(fromEnd);
-        full.sort(fromEnd);
-        partial.addAll(full);
-        return Optional.of(partial);
+        return Optional.of(slots);
     }
 
     private static Optional<Predicate<Slot>> scope(AbstractContainerMenu menu, Slot anchor, Player player) {
@@ -103,7 +123,7 @@ public final class GatherScope {
         if (isStorageMenu(menu)) {
             return Optional.of(slot -> slot.container == container);
         }
-        return TravelersBackpackCompat.storageSources(menu, anchor);
+        return TravelersBackpackCompat.storageScope(menu, anchor);
     }
 
     private static boolean isStorageMenu(AbstractContainerMenu menu) {

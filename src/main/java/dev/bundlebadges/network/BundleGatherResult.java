@@ -6,7 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-/** The outcome of a gather request: a translation key to show, or an empty string. */
+/** The outcome of a gather or dump request: a translation key to show, or an empty string. */
 public record BundleGatherResult(int requestId, String message) implements CustomPacketPayload {
     public static final Type<BundleGatherResult> TYPE = new Type<>(BundleBadges.id("gather_result"));
     public static final StreamCodec<RegistryFriendlyByteBuf, BundleGatherResult> STREAM_CODEC = StreamCodec.composite(

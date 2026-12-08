@@ -1,10 +1,13 @@
 package dev.bundlebadges.client;
 
+import static org.lwjgl.sdl.SDLKeycode.SDL_KMOD_LSHIFT;
+import static org.lwjgl.sdl.SDLKeycode.SDL_KMOD_RSHIFT;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
-import java.util.function.Function;
 import java.util.function.IntFunction;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -23,7 +26,7 @@ final class BundleKeyAction {
 
     private final KeyMapping key;
     private final BooleanSupplier enabled;
-    private final Function<Minecraft, Target> targets;
+    private final BiFunction<Minecraft, Boolean, Target> targets;
     private final Set<Integer> consumedMouseButtons = new HashSet<>();
     private final PendingRequest pending = new PendingRequest();
     // Repeats and the release of a key press that triggered the action are consumed along with the press.
@@ -31,10 +34,18 @@ final class BundleKeyAction {
     private Screen latchedScreen;
 
     /** {@code targets} returns null when the key should be left to the game. */
-    BundleKeyAction(KeyMapping key, BooleanSupplier enabled, Function<Minecraft, Target> targets) {
+    BundleKeyAction(KeyMapping key, BooleanSupplier enabled, BiFunction<Minecraft, Boolean, Target> targets) {
         this.key = key;
         this.enabled = enabled;
         this.targets = targets;
+    }
+
+    static boolean hasAdditionalShift(KeyEvent event) {
+        return switch (event.key()) {
+            case InputConstants.KEY_LSHIFT -> (event.modifiers() & SDL_KMOD_RSHIFT) != 0;
+            case InputConstants.KEY_RSHIFT -> (event.modifiers() & SDL_KMOD_LSHIFT) != 0;
+            default -> event.hasShiftDown();
+        };
     }
 
     void complete(int requestId, String message) {
@@ -51,7 +62,7 @@ final class BundleKeyAction {
         }
     }
 
-    boolean onKeyPress(long window, int action, KeyEvent event) {
+    boolean onKeyPress(long window, int action, KeyEvent event, boolean shifted) {
         Minecraft client = Minecraft.getInstance();
         if (window != client.getWindow().handle() || key.isUnbound()
                 || KeyMappingHelper.getBoundKeyOf(key).getType() != InputConstants.Type.KEYBOARD
@@ -67,19 +78,12 @@ final class BundleKeyAction {
             return latched;
         }
         if (action == InputConstants.REPEAT) {
-            if (!latched || client.gui.screen() != latchedScreen) {
-                return false;
-            }
-            if (findTarget(client) == null) {
-                releaseLatch();
-                return false;
-            }
-            return true;
+            return latched && client.gui.screen() == latchedScreen;
         }
         if (action != InputConstants.PRESS) {
             return false;
         }
-        Target target = findTarget(client);
+        Target target = findTarget(client, shifted);
         if (target == null) {
             return false;
         }
@@ -89,7 +93,7 @@ final class BundleKeyAction {
         return true;
     }
 
-    boolean onButton(long window, MouseButtonInfo button, int action) {
+    boolean onButton(long window, MouseButtonInfo button, int action, boolean shifted) {
         Minecraft client = Minecraft.getInstance();
         if (window != client.getWindow().handle()) {
             return false;
@@ -105,7 +109,7 @@ final class BundleKeyAction {
         if (bound.getType() != InputConstants.Type.MOUSE || bound.getValue() != code) {
             return false;
         }
-        Target target = findTarget(client);
+        Target target = findTarget(client, shifted);
         if (target == null) {
             return false;
         }
@@ -114,12 +118,12 @@ final class BundleKeyAction {
         return true;
     }
 
-    private Target findTarget(Minecraft client) {
+    private Target findTarget(Minecraft client, boolean shifted) {
         Screen screen = client.gui.screen();
         if (!enabled.getAsBoolean() || screen != null && screen.isInputCaptured()) {
             return null;
         }
-        return targets.apply(client);
+        return targets.apply(client, shifted);
     }
 
     private void send(Target target) {

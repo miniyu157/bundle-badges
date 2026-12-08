@@ -28,9 +28,9 @@ public final class TravelersBackpackCompat {
     /**
      * Matches the storage slots of the backpack when {@code anchor} is one of them, leaving out slots the
      * player marked as unsortable in the backpack settings. Empty otherwise, including when the mod cannot be read,
-     * since gathering would then risk taking from slots the player wants left alone.
+     * since those slots may be protected by the player.
      */
-    public static Optional<Predicate<Slot>> storageSources(AbstractContainerMenu menu, Slot anchor) {
+    public static Optional<Predicate<Slot>> storageScope(AbstractContainerMenu menu, Slot anchor) {
         Api loaded = api();
         if (loaded == null || !loaded.menu().isInstance(menu) || !loaded.storageSlot().isInstance(anchor)) {
             return Optional.empty();
@@ -68,7 +68,8 @@ public final class TravelersBackpackCompat {
     private static void disable(Exception exception) {
         api = null;
         unavailable = true;
-        BundleBadges.LOGGER.warn("Cannot read Traveler's Backpack slots; gathering inside backpacks is disabled", exception);
+        BundleBadges.LOGGER.warn("Cannot read Traveler's Backpack slots; gathering and dumping inside backpacks are disabled",
+                exception);
     }
 
     private record Api(Class<?> menu, Class<?> storageSlot, Method wrapper, Method unsortableSlots) {

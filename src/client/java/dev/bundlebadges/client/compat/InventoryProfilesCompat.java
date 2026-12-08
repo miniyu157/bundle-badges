@@ -10,7 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * Reads the player inventory slots locked in Inventory Profiles Next. Locks exist only on the client, so they are sent
- * along with gather requests. The API is accessed reflectively so that the mod is not needed to build or run Bundle
+ * along with bundle transfer requests. The API is accessed reflectively so that the mod is not needed to build or run Bundle
  * Badges.
  */
 public final class InventoryProfilesCompat {
@@ -23,8 +23,7 @@ public final class InventoryProfilesCompat {
 
     /**
      * The locked player inventory slots as a {@link GatherScope#lockMask}. Nothing is locked while locking is disabled
-     * in the mod or its temporary unlock key is held. Empty when the mod is loaded but cannot be read, since gathering
-     * would then risk taking from slots the player wants left alone.
+     * in the mod or its temporary unlock key is held. Empty when the mod is loaded but cannot be read.
      */
     public static OptionalLong lockedSlots() {
         Api loaded = api();
@@ -66,7 +65,7 @@ public final class InventoryProfilesCompat {
         api = null;
         failed = true;
         BundleBadges.LOGGER.warn("Cannot read locked slots from Inventory Profiles Next; "
-                + "gathering from the player inventory is disabled", exception);
+                + "bundle transfers in the player inventory are disabled", exception);
     }
 
     private record Api(Method instance, Method lockedSlots) {
