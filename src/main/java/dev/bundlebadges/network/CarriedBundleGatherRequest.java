@@ -12,8 +12,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * {@code lockedSlots} as in {@link BundleGatherRequest}. Answered with a {@link BundleGatherResult}.
  */
 public record CarriedBundleGatherRequest(int requestId, int containerId, int stateId, int slotId, HashedStack carried,
-                                         long lockedSlots) implements CustomPacketPayload {
-    public static final Type<CarriedBundleGatherRequest> TYPE = new Type<>(BundleBadges.id("gather_carried_bundle"));
+                                         long lockedSlots, boolean ignoreDurability) implements CustomPacketPayload {
+    public static final Type<CarriedBundleGatherRequest> TYPE = new Type<>(BundleBadges.id("gather_carried_bundle_v2"));
     public static final StreamCodec<RegistryFriendlyByteBuf, CarriedBundleGatherRequest> STREAM_CODEC =
             StreamCodec.composite(
                     ByteBufCodecs.VAR_INT, CarriedBundleGatherRequest::requestId,
@@ -22,6 +22,7 @@ public record CarriedBundleGatherRequest(int requestId, int containerId, int sta
                     ByteBufCodecs.VAR_INT, CarriedBundleGatherRequest::slotId,
                     HashedStack.STREAM_CODEC, CarriedBundleGatherRequest::carried,
                     ByteBufCodecs.VAR_LONG, CarriedBundleGatherRequest::lockedSlots,
+                    ByteBufCodecs.BOOL, CarriedBundleGatherRequest::ignoreDurability,
                     CarriedBundleGatherRequest::new);
 
     @Override

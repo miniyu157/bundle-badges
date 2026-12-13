@@ -3,6 +3,7 @@ package dev.bundlebadges.client.config;
 import dev.bundlebadges.BundleBadges;
 import dev.bundlebadges.client.KeyBindings;
 import dev.bundlebadges.client.platform.ClientPlatform;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -12,6 +13,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.OptionsList;
+import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -91,7 +93,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         gatherToggle = CycleButton.onOffBuilder(ClientConfig.bundleGatheringEnabled())
                 .withTooltip(value -> Tooltip.create(
                         Component.translatable("bundle_badges.config.bundle_gathering.description")))
-                .create(0, 0, 150, 20, gatheringName, (button, enabled) -> {
+                .create(0, 0, 126, 20, gatheringName, (button, enabled) -> {
                     ClientConfig.setBundleGatheringEnabled(enabled);
                     updateResetButton();
                 });
@@ -100,7 +102,11 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
                 .width(150)
                 .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.gather_key_binding.description")))
                 .build();
-        optionsList.addSmall(gatherToggle, gatherKeyButton);
+        Component title = Component.translatable("bundle_badges.config.transfer_details");
+        var settings = SpriteIconButton.builder(title, button ->
+                        minecraft.gui.setScreen(new TransferConfigScreen(this)), true)
+                .size(20, 20).sprite(BundleBadges.id("settings"), 12, 12).tooltip(title).build();
+        optionsList.addTransferRow(gatherToggle, gatherKeyButton, settings);
 
         Component detailsName = Component.translatable("bundle_badges.config.selected_item_details");
         detailsToggle = CycleButton.onOffBuilder(ClientConfig.selectedItemDetailsEnabled())
@@ -138,6 +144,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     @Override
     protected void repositionElements() {
         super.repositionElements();
+        updateResetButton();
         if (modifierKeyButton != null) {
             modifierKeyButton.setMessage(modifierKeyLabel());
         }
@@ -181,6 +188,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         ClientConfig.setBadgesEnabled(true);
         ClientConfig.setBundleSortingEnabled(true);
         ClientConfig.setBundleGatheringEnabled(true);
+        ClientConfig.setIgnoreDurability(true);
         ClientConfig.setSelectedItemDetailsEnabled(true);
         ClientConfig.setBundleWeightHintsEnabled(true);
         badgeToggle.setValue(true);
@@ -195,7 +203,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         if (resetButton != null) {
             resetButton.active = !ClientConfig.badgesEnabled() || !ClientConfig.bundleSortingEnabled()
                     || !ClientConfig.bundleGatheringEnabled() || !ClientConfig.selectedItemDetailsEnabled()
-                    || !ClientConfig.bundleWeightHintsEnabled();
+                    || !ClientConfig.bundleWeightHintsEnabled() || !ClientConfig.ignoreDurability();
         }
     }
 
@@ -209,6 +217,40 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         private TallOptionsList(Minecraft minecraft, int width, OptionsSubScreen owner) {
             super(minecraft, width, owner);
             this.owner = owner;
+        }
+
+        private void addTransferRow(AbstractWidget toggle, AbstractWidget key, AbstractWidget settings) {
+            List<AbstractWidget> widgets = List.of(settings, toggle, key);
+            addEntry(new AbstractEntry() {
+                @Override
+                public List<AbstractWidget> children() {
+                    return widgets;
+                }
+
+                @Override
+                public List<AbstractWidget> narratables() {
+                    return widgets;
+                }
+
+                @Override
+                //? if >=26.4 {
+                public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+                    positionWidgets(getContentY());
+                    widgets.forEach(widget -> widget.extractRenderState(graphics));
+                //? } else {
+                /*public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+                    positionWidgets(getContentY());
+                    widgets.forEach(widget -> widget.extractRenderState(graphics, mouseX, mouseY, delta));
+                *///? }
+                }
+
+                private void positionWidgets(int y) {
+                    int center = owner.width / 2;
+                    settings.setPosition(center - 155, y);
+                    toggle.setPosition(center - 131, y);
+                    key.setPosition(center + 5, y);
+                }
+            });
         }
 
         private void addCompactHeader(AbstractWidget widget) {

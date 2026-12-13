@@ -105,19 +105,20 @@ public final class BundleKeyActions {
         }
         HashedStack hash = hash(client, bundle);
         long lockedSlots = locked.orElse(0);
+        boolean ignoreDurability = ClientConfig.ignoreDurability();
         if (dump) {
             return target(hovered.screen(), BundleDumpRequest.TYPE, requestId ->
                     new BundleDumpRequest(requestId, menu.containerId, menu.getStateId(), hovered.slotId(), fromCarried,
-                            hash, lockedSlots));
+                            hash, lockedSlots, ignoreDurability));
         }
         if (fromCarried) {
             return target(hovered.screen(), CarriedBundleGatherRequest.TYPE, requestId ->
                     new CarriedBundleGatherRequest(requestId, menu.containerId, menu.getStateId(), hovered.slotId(),
-                            hash, lockedSlots));
+                            hash, lockedSlots, ignoreDurability));
         }
         return target(hovered.screen(), BundleGatherRequest.TYPE, requestId ->
                 new BundleGatherRequest(requestId, menu.containerId, menu.getStateId(), hovered.slotId(), hash,
-                        lockedSlots));
+                        lockedSlots, ignoreDurability));
     }
 
     private static BundleKeyAction.Target target(Screen screen, CustomPacketPayload.Type<?> type,

@@ -57,7 +57,7 @@ public final class GatherNetworking {
             return Reply.rejected(error);
         }
         Slot slot = player.containerMenu.getSlot(request.slotId());
-        return gather(player, BundleHolder.of(slot), slot, slot, request.lockedSlots());
+        return gather(player, BundleHolder.of(slot), slot, slot, request.lockedSlots(), request.ignoreDurability());
     }
 
     private static Reply gatherCarried(ServerPlayer player, CarriedBundleGatherRequest request) {
@@ -70,12 +70,12 @@ public final class GatherNetworking {
         if (anchor == null) {
             return Reply.rejected(INVALID);
         }
-        return gather(player, BundleHolder.carried(player.containerMenu), anchor, null, request.lockedSlots());
+        return gather(player, BundleHolder.carried(player.containerMenu), anchor, null, request.lockedSlots(), request.ignoreDurability());
     }
 
     /** Gathers from the scope of {@code anchor}, leaving out {@code bundleSlot} when the bundle sits in a slot. */
     private static Reply gather(ServerPlayer player, BundleHolder holder, Slot anchor, Slot bundleSlot,
-                                long lockedSlots) {
+                                long lockedSlots, boolean ignoreDurability) {
         ItemStack target = holder.stack();
         if (!BundleStacks.isSingleNonEmptyBundle(target)) {
             return Reply.rejected(INVALID);
@@ -88,7 +88,8 @@ public final class GatherNetworking {
         List<Slot> sourceSlots = sources.get().stream().filter(slot -> slot != bundleSlot).toList();
         List<ItemStack> before = sourceSlots.stream().map(Slot::getItem).toList();
         BundleContents current = target.get(DataComponents.BUNDLE_CONTENTS);
-        var planned = BundleGathering.plan(current, ItemInteractionsCompat.maxBundleWeight(target), before);
+        var planned = BundleGathering.plan(current, ItemInteractionsCompat.maxBundleWeight(target), before,
+                ignoreDurability);
         if (planned.isEmpty()) {
             return Reply.rejected(INVALID);
         }
@@ -139,7 +140,7 @@ public final class GatherNetworking {
         List<BundleDumping.Destination> targets = slots.stream().map(slot -> new BundleDumping.Destination(
                 slot.getItem(), item -> slot.mayPlace(item) ? slot.getMaxStackSize(item) : 0)).toList();
         BundleContents current = holder.stack().get(DataComponents.BUNDLE_CONTENTS);
-        BundleDumping.Plan plan = BundleDumping.plan(current, targets);
+        BundleDumping.Plan plan = BundleDumping.plan(current, targets, request.ignoreDurability());
         return switch (plan.outcome()) {
             case NOTHING_MATCHED -> Reply.rejected("bundle_badges.error.dump_nothing");
             case NO_SPACE -> Reply.rejected("bundle_badges.error.dump_no_space");

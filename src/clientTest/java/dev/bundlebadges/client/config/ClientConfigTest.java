@@ -19,28 +19,31 @@ public final class ClientConfigTest {
             check(allEnabled(), "Missing config enables all features");
             Files.writeString(path, "{\"selectedItemDetails\":false}");
             ClientConfig.load(path);
-            check(optionsMatch(true, true, true, false, true), "Absent fields default to enabled without changing saved choices");
+            check(optionsMatch(true, true, true, false, true, true), "Absent fields default to enabled without changing saved choices");
             ClientConfig.save(path);
             var saved = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
             check(saved.get("badges").getAsBoolean() && saved.get("bundleSorting").getAsBoolean()
                             && saved.get("bundleGathering").getAsBoolean()
+                            && saved.get("ignoreDurability").getAsBoolean()
                             && !saved.get("selectedItemDetails").getAsBoolean()
                             && saved.get("bundleWeightHints").getAsBoolean(),
                     "Saving writes every option");
-            for (int mask = 0; mask < 32; mask++) {
+            for (int mask = 0; mask < 64; mask++) {
                 boolean badges = (mask & 1) != 0;
                 boolean sorting = (mask & 2) != 0;
                 boolean gathering = (mask & 4) != 0;
                 boolean details = (mask & 8) != 0;
                 boolean weightHints = (mask & 16) != 0;
+                boolean ignoreDurability = (mask & 32) != 0;
                 Files.writeString(path, "{\"badges\":" + badges + ",\"bundleSorting\":" + sorting
                         + ",\"bundleGathering\":" + gathering + ",\"selectedItemDetails\":" + details
-                        + ",\"bundleWeightHints\":" + weightHints + "}");
+                        + ",\"bundleWeightHints\":" + weightHints
+                        + ",\"ignoreDurability\":" + ignoreDurability + "}");
                 ClientConfig.load(path);
-                check(optionsMatch(badges, sorting, gathering, details, weightHints), "Options load independently");
+                check(optionsMatch(badges, sorting, gathering, details, weightHints, ignoreDurability), "Options load independently");
                 ClientConfig.save(path);
                 ClientConfig.load(path);
-                check(optionsMatch(badges, sorting, gathering, details, weightHints), "All option combinations survive reload");
+                check(optionsMatch(badges, sorting, gathering, details, weightHints, ignoreDurability), "All option combinations survive reload");
             }
             for (String invalid : new String[]{"{", "[]", "{\"badges\":\"false\"}",
                     "{\"badges\":false,\"bundleSorting\":0,\"selectedItemDetails\":0}"}) {
@@ -63,14 +66,15 @@ public final class ClientConfigTest {
     }
 
     private static boolean allEnabled() {
-        return optionsMatch(true, true, true, true, true);
+        return optionsMatch(true, true, true, true, true, true);
     }
 
     private static boolean optionsMatch(boolean badges, boolean sorting, boolean gathering, boolean details,
-                                        boolean weightHints) {
+                                        boolean weightHints, boolean ignoreDurability) {
         return ClientConfig.badgesEnabled() == badges && ClientConfig.bundleSortingEnabled() == sorting
                 && ClientConfig.bundleGatheringEnabled() == gathering
                 && ClientConfig.selectedItemDetailsEnabled() == details
-                && ClientConfig.bundleWeightHintsEnabled() == weightHints;
+                && ClientConfig.bundleWeightHintsEnabled() == weightHints
+                && ClientConfig.ignoreDurability() == ignoreDurability;
     }
 }

@@ -28,10 +28,25 @@ public final class BundleDumpingTest {
 
     public static void run() {
         mergeBeforeUsingEmptySlots();
+        durability();
         competeForSpaceInBundleOrder();
         respectPlacementAndCapacity();
         distinguishNoMatchAndNoSpace();
         requestCodec();
+    }
+
+    private static void durability() {
+        ItemStack fresh = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack worn = fresh.copy();
+        worn.set(DataComponents.DAMAGE, 42);
+        var current = contents(worn);
+        var result = plan(current, slot(fresh), slot(ItemStack.EMPTY));
+        check(result.outcome() == Outcome.DUMPED, "A fresh sword matches a worn sword");
+        same(result.destinationItems().getFirst(), fresh, "Target sword is unchanged");
+        same(result.destinationItems().getLast(), worn, "Deposited sword keeps its damage");
+        check(plan(current, slot(fresh)).outcome() == Outcome.NO_SPACE, "Different damage cannot merge");
+        check(BundleDumping.plan(current, List.of(slot(fresh), slot(ItemStack.EMPTY)), false).outcome()
+                == Outcome.NOTHING_MATCHED, "Strict deposit checks damage");
     }
 
     private static void mergeBeforeUsingEmptySlots() {
@@ -101,7 +116,7 @@ public final class BundleDumpingTest {
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry);
         try {
             for (boolean carried : List.of(false, true)) {
-                var request = new BundleDumpRequest(1, 2, 3, 4, carried, hash, 1L << 35);
+                var request = new BundleDumpRequest(1, 2, 3, 4, carried, hash, 1L << 35, true);
                 BundleDumpRequest.STREAM_CODEC.encode(buffer, request);
                 check(BundleDumpRequest.STREAM_CODEC.decode(buffer).equals(request), "Dump request round trip");
             }
@@ -111,7 +126,7 @@ public final class BundleDumpingTest {
     }
 
     private static BundleDumping.Plan plan(BundleContents current, Destination... destinations) {
-        var plan = BundleDumping.plan(current, List.of(destinations));
+        var plan = BundleDumping.plan(current, List.of(destinations), true);
         int before = Arrays.stream(destinations).map(Destination::item).mapToInt(ItemStack::getCount).sum();
         int after = plan.destinationItems().stream().mapToInt(ItemStack::getCount).sum();
         check(after - before == BundleStacks.totalCount(current) - BundleStacks.totalCount(plan.contents()),

@@ -20,6 +20,7 @@ public final class ClientConfig {
     private static boolean badges = true;
     private static boolean bundleSorting = true;
     private static boolean bundleGathering = true;
+    private static boolean ignoreDurability = true;
     private static boolean selectedItemDetails = true;
     private static boolean bundleWeightHints = true;
     private static boolean saveAllowed = true;
@@ -43,6 +44,7 @@ public final class ClientConfig {
             badges = readBoolean(config, "badges");
             bundleSorting = readBoolean(config, "bundleSorting");
             bundleGathering = readBoolean(config, "bundleGathering");
+            ignoreDurability = readBoolean(config, "ignoreDurability");
             selectedItemDetails = readBoolean(config, "selectedItemDetails");
             bundleWeightHints = readBoolean(config, "bundleWeightHints");
         } catch (NoSuchFileException exception) {
@@ -58,6 +60,7 @@ public final class ClientConfig {
         badges = true;
         bundleSorting = true;
         bundleGathering = true;
+        ignoreDurability = true;
         selectedItemDetails = true;
         bundleWeightHints = true;
     }
@@ -100,6 +103,15 @@ public final class ClientConfig {
         save();
     }
 
+    public static boolean ignoreDurability() {
+        return ignoreDurability;
+    }
+
+    public static void setIgnoreDurability(boolean enabled) {
+        ignoreDurability = enabled;
+        save();
+    }
+
     public static boolean selectedItemDetailsEnabled() {
         return selectedItemDetails;
     }
@@ -134,6 +146,7 @@ public final class ClientConfig {
         config.addProperty("badges", badges);
         config.addProperty("bundleSorting", bundleSorting);
         config.addProperty("bundleGathering", bundleGathering);
+        config.addProperty("ignoreDurability", ignoreDurability);
         config.addProperty("selectedItemDetails", selectedItemDetails);
         config.addProperty("bundleWeightHints", bundleWeightHints);
         try {

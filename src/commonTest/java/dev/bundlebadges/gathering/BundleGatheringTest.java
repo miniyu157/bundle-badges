@@ -29,6 +29,7 @@ public final class BundleGatheringTest {
 
     public static void run() {
         exactMatchesOnly();
+        durability();
         partialCapacity();
         fullBundle();
         takingOrder();
@@ -39,6 +40,25 @@ public final class BundleGatheringTest {
         inventoryScope();
         lockMask();
         requestCodec();
+    }
+
+    private static void durability() {
+        ItemStack fresh = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack worn = fresh.copy();
+        worn.set(DataComponents.DAMAGE, 42);
+        ItemStack named = worn.copy();
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("Named"));
+        var current = contents(fresh);
+        var capacity = Fraction.getFraction(2, 1);
+        var result = plan(current, capacity, List.of(named, worn));
+        same(result.remaining().getFirst(), named, "Different names still prevent gathering");
+        check(result.remaining().getLast().isEmpty(), "Worn sword is gathered");
+        same(result.contents().items().getFirst().create(), fresh, "Original sword is unchanged");
+        same(result.contents().items().getLast().create(), worn, "Gathered sword keeps its damage");
+        check(plan(current, Fraction.ONE, List.of(worn)).outcome() == BundleGathering.Outcome.BUNDLE_FULL,
+                "Ignoring durability does not bypass capacity");
+        check(BundleGathering.plan(current, capacity, List.of(worn), false).orElseThrow().outcome()
+                == BundleGathering.Outcome.NOTHING_MATCHED, "Strict gathering checks damage");
     }
 
     private static void exactMatchesOnly() {
@@ -157,8 +177,8 @@ public final class BundleGatheringTest {
         HashedPatchMap.HashGenerator hasher = value -> value.encodeValue(hashOps).getOrThrow().asInt();
         ItemStack bundle = new ItemStack(Items.BUNDLE);
         bundle.set(DataComponents.BUNDLE_CONTENTS, contents(new ItemStack(Items.STONE, 3)));
-        var request = new BundleGatherRequest(1, 2, 3, 4, HashedStack.create(bundle, hasher), 1L << 35);
-        var carried = new CarriedBundleGatherRequest(5, 6, 7, 8, HashedStack.create(bundle, hasher), -1L);
+        var request = new BundleGatherRequest(1, 2, 3, 4, HashedStack.create(bundle, hasher), 1L << 35, true);
+        var carried = new CarriedBundleGatherRequest(5, 6, 7, 8, HashedStack.create(bundle, hasher), -1L, false);
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry);
         try {
             BundleGatherRequest.STREAM_CODEC.encode(buffer, request);
@@ -173,7 +193,7 @@ public final class BundleGatheringTest {
 
     /** Plans a gather and checks that every item leaving a source arrives in the bundle. */
     private static BundleGathering.Plan plan(BundleContents current, Fraction maxWeight, List<ItemStack> sources) {
-        var plan = BundleGathering.plan(current, maxWeight, sources)
+        var plan = BundleGathering.plan(current, maxWeight, sources, true)
                 .orElseThrow(() -> new AssertionError("Expected a gathering plan"));
         int taken = sources.stream().mapToInt(ItemStack::getCount).sum()
                 - plan.remaining().stream().mapToInt(ItemStack::getCount).sum();

@@ -25,20 +25,26 @@ public final class BundleDumping {
     private BundleDumping() {
     }
 
-    public static Plan plan(BundleContents current, List<Destination> destinations) {
+    public static Plan plan(BundleContents current, List<Destination> destinations, boolean ignoreDurability) {
         List<ItemStack> updated = new ArrayList<>(destinations.stream().map(Destination::item).toList());
         List<ItemStack> remaining = current.items().stream().map(template -> template.create()).toList();
         List<ItemStack> matches = new ArrayList<>();
         boolean moved = false;
         for (ItemStack entry : remaining) {
+            StackKey key = ignoreDurability ? StackKey.of(entry).withoutDamage() : null;
             boolean matched = false;
             for (int index = 0; index < destinations.size(); index++) {
-                if (ItemStack.isSameItemSameComponents(entry, destinations.get(index).item())) {
+                ItemStack target = destinations.get(index).item();
+                if (ItemStack.isSameItemSameComponents(entry, target)) {
                     matched = true;
                     moved |= move(entry, destinations.get(index), updated, index);
                     if (entry.isEmpty()) {
                         break;
                     }
+                } else if (!matched && ignoreDurability && ItemStack.isSameItem(entry, target)
+                        && key.equals(StackKey.of(target).withoutDamage())) {
+                    // A different durability qualifies the entry for an empty slot only.
+                    matched = true;
                 }
             }
             if (matched) {
