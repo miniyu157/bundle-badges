@@ -80,7 +80,11 @@ public final class BundleGatheringTest {
     private static void bundleOrder() {
         BundleContents current = new BundleContents(List.of(template(new ItemStack(Items.STONE, 2)),
                 template(new ItemStack(Items.DIAMOND, 1)), template(new ItemStack(Items.STONE, 3))));
+        //? if >=26.3 {
         var mutable = current.asMutable();
+        //?} else {
+        /*var mutable = new BundleContents.Mutable(current);
+        *///?}
         mutable.toggleSelectedItem(1);
         current = mutable.toImmutable();
         var plan = plan(current, Fraction.ONE, List.of(new ItemStack(Items.DIAMOND, 2), new ItemStack(Items.STONE, 1)));
@@ -186,6 +190,6 @@ public final class BundleGatheringTest {
     }
 
     private static ItemStackTemplate template(ItemStack stack) {
-        return ItemStackTemplate.fromNonEmptyStack(stack, stack.getCount());
+        return ItemStackTemplate.fromNonEmptyStack(stack);
     }
 }

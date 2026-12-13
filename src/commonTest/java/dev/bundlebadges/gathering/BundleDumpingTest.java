@@ -39,7 +39,11 @@ public final class BundleDumpingTest {
         ItemStack named = new ItemStack(Items.IRON_INGOT, 7);
         named.set(DataComponents.CUSTOM_NAME, Component.literal("Named"));
         BundleContents current = contents(new ItemStack(Items.IRON_INGOT, 20), named);
+        //? if >=26.3 {
         var mutable = current.asMutable();
+        //?} else {
+        /*var mutable = new BundleContents.Mutable(current);
+        *///?}
         mutable.toggleSelectedItem(1);
         current = mutable.toImmutable();
         var plan = plan(current, slot(ItemStack.EMPTY), slot(iron));
@@ -61,7 +65,7 @@ public final class BundleDumpingTest {
         same(plan.destinationItems().get(1), new ItemStack(Items.IRON_INGOT, 20),
                 "A full stack establishes a match and the first bundle entry claims the empty slot");
         same(plan.destinationItems().get(2), new ItemStack(Items.STONE, 64), "The other matched stack still fills");
-        List<ItemStack> remaining = plan.contents().itemCopies().toList();
+        List<ItemStack> remaining = plan.contents().items().stream().map(template -> template.create()).toList();
         same(remaining.get(0), new ItemStack(Items.DIRT, 2), "First unmatched entry retains its place");
         same(remaining.get(1), new ItemStack(Items.STONE, 3), "The partial entry retains its place");
         same(remaining.get(2), new ItemStack(Items.STICK, 1), "Last unmatched entry retains its place");
@@ -121,6 +125,6 @@ public final class BundleDumpingTest {
 
     private static BundleContents contents(ItemStack... items) {
         return new BundleContents(Arrays.stream(items)
-                .map(stack -> ItemStackTemplate.fromNonEmptyStack(stack, stack.getCount())).toList());
+                .map(ItemStackTemplate::fromNonEmptyStack).toList());
     }
 }

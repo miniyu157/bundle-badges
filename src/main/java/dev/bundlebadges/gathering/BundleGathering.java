@@ -41,7 +41,7 @@ public final class BundleGathering {
             return Optional.empty();
         }
         Map<StackKey, Group> groups = new LinkedHashMap<>();
-        current.itemCopies().filter(stack -> !stack.isEmpty()).forEach(stack -> groups.computeIfAbsent(
+        current.items().stream().map(template -> template.create()).filter(stack -> !stack.isEmpty()).forEach(stack -> groups.computeIfAbsent(
                         StackKey.of(stack), key -> new Group(stack.copyWithCount(1)))
                 .count += stack.getCount());
 

@@ -39,8 +39,13 @@ public final class ShulkerBadgeDrops {
     }
 
     private static void modifyDrops(Holder<LootTable> holder, LootContext context, List<ItemStack> drops) {
+        //? if >=26.3 {
         var state = context.getOptional(LootContextParams.BLOCK_STATE);
         var blockEntity = context.getOptional(LootContextParams.BLOCK_ENTITY);
+        //?} else {
+        /*var state = context.getOptionalParameter(LootContextParams.BLOCK_STATE);
+        var blockEntity = context.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
+        *///?}
         if (state == null || blockEntity == null || !state.equals(blockEntity.getBlockState())) {
             return;
         }

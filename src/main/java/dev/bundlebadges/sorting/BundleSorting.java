@@ -31,7 +31,7 @@ public final class BundleSorting {
 
     public static BundleContents sortedContents(BundleContents contents, ToIntFunction<Item> creativeOrder) {
         Map<StackKey, Group> groups = new LinkedHashMap<>();
-        contents.itemCopies().filter(stack -> !stack.isEmpty()).forEach(stack -> groups.computeIfAbsent(
+        contents.items().stream().map(template -> template.create()).filter(stack -> !stack.isEmpty()).forEach(stack -> groups.computeIfAbsent(
                         new StackKey(stack.typeHolder(), stack.getComponentsPatch()),
                         key -> new Group(stack.copyWithCount(1)))
                 .count += stack.getCount());

@@ -23,7 +23,11 @@ public final class SelectedItemDetailsTest {
     }
 
     public static void run() {
+        //? if >=26.3 {
         var lookup = VanillaRegistries.createWorldLookup();
+        //?} else {
+        /*var lookup = VanillaRegistries.createLookup();
+        *///?}
         var context = Item.TooltipContext.EMPTY;
         var sharpness = net.minecraft.core.Holder.direct(
                 lookup.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS).value());

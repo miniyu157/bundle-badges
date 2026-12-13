@@ -86,7 +86,12 @@ public final class BadgeInput {
 
     private static boolean isModifierDown() {
         var bound = KeyMappingHelper.getBoundKeyOf(KeyBindings.EDIT_BADGE);
+        //? if >=26.3 {
         return !KeyBindings.EDIT_BADGE.isUnbound() && bound.getType() == InputConstants.Type.KEYBOARD
                 && InputConstants.isKeyDown(bound.getValue());
+        //?} else {
+        /*return !KeyBindings.EDIT_BADGE.isUnbound() && bound.getType() == InputConstants.Type.KEYSYM
+                && InputConstants.isKeyDown(net.minecraft.client.Minecraft.getInstance().getWindow(), bound.getValue());
+        *///?}
     }
 }

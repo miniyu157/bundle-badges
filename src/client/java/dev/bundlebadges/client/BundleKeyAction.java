@@ -1,7 +1,9 @@
 package dev.bundlebadges.client;
 
+//? if >=26.3 {
 import static org.lwjgl.sdl.SDLKeycode.SDL_KMOD_LSHIFT;
 import static org.lwjgl.sdl.SDLKeycode.SDL_KMOD_RSHIFT;
+//? }
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.HashSet;
@@ -40,6 +42,7 @@ final class BundleKeyAction {
         this.targets = targets;
     }
 
+    //? if >=26.3 {
     static boolean hasAdditionalShift(KeyEvent event) {
         return switch (event.key()) {
             case InputConstants.KEY_LSHIFT -> (event.modifiers() & SDL_KMOD_RSHIFT) != 0;
@@ -47,6 +50,19 @@ final class BundleKeyAction {
             default -> event.hasShiftDown();
         };
     }
+    //? } else {
+    /*static boolean hasAdditionalShift(KeyEvent event) {
+        return hasAdditionalShift(event, key -> InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), key));
+    }
+
+    static boolean hasAdditionalShift(KeyEvent event, java.util.function.IntPredicate down) {
+        return switch (event.key()) {
+            case InputConstants.KEY_LSHIFT -> down.test(InputConstants.KEY_RSHIFT);
+            case InputConstants.KEY_RSHIFT -> down.test(InputConstants.KEY_LSHIFT);
+            default -> event.hasShiftDown();
+        };
+    }
+    *///? }
 
     void complete(int requestId, String message) {
         pending.complete(requestId, message);
@@ -65,7 +81,11 @@ final class BundleKeyAction {
     boolean onKeyPress(long window, int action, KeyEvent event, boolean shifted) {
         Minecraft client = Minecraft.getInstance();
         if (window != client.getWindow().handle() || key.isUnbound()
+                //? if >=26.3 {
                 || KeyMappingHelper.getBoundKeyOf(key).getType() != InputConstants.Type.KEYBOARD
+                //? } else {
+                /*|| KeyMappingHelper.getBoundKeyOf(key).getType() != InputConstants.Type.KEYSYM
+                *///? }
                 || !key.matches(event)) {
             return false;
         }
@@ -120,7 +140,11 @@ final class BundleKeyAction {
 
     private Target findTarget(Minecraft client, boolean shifted) {
         Screen screen = client.gui.screen();
+        //? if >=26.3 {
         if (!enabled.getAsBoolean() || screen != null && screen.isInputCaptured()) {
+        //? } else {
+        /*if (!enabled.getAsBoolean() || screen != null && screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox edit && edit.isFocused()) {
+        *///? }
             return null;
         }
         return targets.apply(client, shifted);

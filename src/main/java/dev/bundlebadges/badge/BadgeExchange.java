@@ -25,7 +25,7 @@ public final class BadgeExchange {
         inventory.forEach(stack -> storage.add(stack.copy()));
         ItemStackTemplate previous = result.remove(BadgeData.COMPONENT);
         if (!cursor.isEmpty()) {
-            result.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(cursor, 1));
+            result.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(cursor.copyWithCount(1)));
             cursor.shrink(1);
         }
         if (previous != null) {

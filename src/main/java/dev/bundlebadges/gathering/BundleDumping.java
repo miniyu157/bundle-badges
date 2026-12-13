@@ -27,7 +27,7 @@ public final class BundleDumping {
 
     public static Plan plan(BundleContents current, List<Destination> destinations) {
         List<ItemStack> updated = new ArrayList<>(destinations.stream().map(Destination::item).toList());
-        List<ItemStack> remaining = current.itemCopies().toList();
+        List<ItemStack> remaining = current.items().stream().map(template -> template.create()).toList();
         List<ItemStack> matches = new ArrayList<>();
         boolean moved = false;
         for (ItemStack entry : remaining) {
@@ -63,7 +63,7 @@ public final class BundleDumping {
         }
 
         List<ItemStackTemplate> contents = remaining.stream().filter(entry -> !entry.isEmpty())
-                .map(entry -> ItemStackTemplate.fromNonEmptyStack(entry, entry.getCount())).toList();
+                .map(ItemStackTemplate::fromNonEmptyStack).toList();
         BundleContents result = contents.isEmpty() ? BundleContents.EMPTY : new BundleContents(contents);
         Outcome outcome = matches.stream().anyMatch(entry -> !entry.isEmpty()) ? Outcome.PARTIAL : Outcome.DUMPED;
         return new Plan(outcome, result, List.copyOf(updated));

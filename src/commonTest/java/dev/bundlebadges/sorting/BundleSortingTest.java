@@ -143,7 +143,11 @@ public final class BundleSortingTest {
         BundleContents input = contents(
                 template(new ItemStack(Items.STONE), 1),
                 template(new ItemStack(Items.DIAMOND), 1));
+        //? if >=26.3 {
         var mutable = input.asMutable();
+        //?} else {
+        /*var mutable = new BundleContents.Mutable(input);
+        *///?}
         mutable.toggleSelectedItem(0);
         BundleContents selected = mutable.toImmutable();
         check(selected.getSelectedItemIndex() == 0, "Test contents start with a selected item");
@@ -217,7 +221,7 @@ public final class BundleSortingTest {
     }
 
     private static ItemStackTemplate template(ItemStack stack, int count) {
-        return ItemStackTemplate.fromNonEmptyStack(stack, count);
+        return ItemStackTemplate.fromNonEmptyStack(stack.copyWithCount(count));
     }
 
     private static List<String> ids(BundleContents contents) {

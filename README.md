@@ -14,8 +14,9 @@ Bundle Badges 是一个 Fabric 模组，提供以下功能:
 
 ## 安装
 
-支持 Minecraft 26.3 与 26.4。
+支持 Minecraft 26.2、26.3 与 26.4。
 
+- **Minecraft 26.2**: Fabric API 0.161.2+26.2 或更高版本
 - **Minecraft 26.3**: Fabric API 0.166.2+26.3 或更高版本
 - **Minecraft 26.4**: Fabric API 0.169.3+26.4 或更高版本
 
@@ -26,6 +27,7 @@ Bundle Badges 是一个 Fabric 模组，提供以下功能:
 - **单人游戏**: 安装在客户端即可。
 - **多人游戏**: 物品角标、收纳袋整理、收拢与放回由服务端执行，服务端和客户端都需要安装。
 - **仅客户端安装**: 可以加入未安装本模组的服务器，此时只有更好的悬停预览与重物占用提示生效。
+- **仅服务端安装**: 未安装本模组的客户端可能无法加入服务器，需要让所有玩家同时安装。
 
 以下模组为可选兼容:
 
@@ -107,7 +109,7 @@ Bundle Badges 是一个 Fabric 模组，提供以下功能:
 ./gradlew build
 ```
 
-产物分别位于 `build/versions/26.3/libs/` 与 `build/versions/26.4/libs/` (`-sources.jar` 为源码包)。`./gradlew :26.4:runClient` 或 `:26.3:runClient` 可启动对应客户端。
+各版本的构建产物位于 `build/versions/<版本>/libs/` (`-sources.jar` 为源码包)。例如，运行 `./gradlew :26.2:runClient` 可启动 Minecraft 26.2 客户端。
 
 测试流程见 [docs/TESTING.md](docs/TESTING.md)，宣传图生成见 [宣传图生成指南](tools/showcase/README.md)。
 

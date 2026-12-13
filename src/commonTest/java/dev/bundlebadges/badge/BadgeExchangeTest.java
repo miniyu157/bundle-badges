@@ -251,7 +251,7 @@ public final class BadgeExchangeTest {
 
     private static ItemStack badged(ItemStack badge) {
         ItemStack bundle = new ItemStack(Items.BUNDLE);
-        bundle.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(badge, 1));
+        bundle.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(badge.copyWithCount(1)));
         return bundle;
     }
 

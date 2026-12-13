@@ -23,6 +23,7 @@ public abstract class ItemInteractionsBundleMixin implements BundleFillRatio {
         return weight;
     }
 
+    //? if >=26.3 {
     @WrapOperation(method = "extractSlot", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;item(Lnet/minecraft/world/item/ItemStack;III)V"))
     private void bundleBadges$weightHint(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y, int seed,
@@ -30,4 +31,5 @@ public abstract class ItemInteractionsBundleMixin implements BundleFillRatio {
         BundleWeightHints.tintSlot(graphics, stack, x, y);
         original.call(graphics, stack, x, y, seed);
     }
+    //? }
 }

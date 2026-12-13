@@ -59,8 +59,10 @@ public final class ClientPlatform {
                                    ClientTooltipPositioner positioner, Identifier style) {
         //? if >=26.4 {
         graphics.tooltip(font, components, x, y, positioner, style, 0);
-        //? } else {
+        //? } elif >=26.3 {
         /*graphics.tooltip(font, components, x, y, positioner, style, false);
+        *///? } else {
+        /*graphics.tooltip(font, components, x, y, positioner, style);
         *///? }
     }
 

@@ -30,7 +30,11 @@ public final class TestSupport {
             bootstrapped.setBoolean(null, false);
         }
         Bootstrap.bootStrap();
+        //? if >=26.3 {
         var lookup = VanillaRegistries.createWorldLookup();
+        //?} else {
+        /*var lookup = VanillaRegistries.createLookup();
+        *///?}
         BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup).forEach(initializer -> initializer.apply());
     }
 

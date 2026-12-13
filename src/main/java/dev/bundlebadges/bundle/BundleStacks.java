@@ -24,7 +24,7 @@ public final class BundleStacks {
     public static void addInStacks(List<ItemStackTemplate> entries, ItemStack prototype, int count) {
         int max = prototype.getMaxStackSize();
         for (int remaining = count; remaining > 0; remaining -= max) {
-            entries.add(ItemStackTemplate.fromNonEmptyStack(prototype, Math.min(remaining, max)));
+            entries.add(ItemStackTemplate.fromNonEmptyStack(prototype.copyWithCount(Math.min(remaining, max))));
         }
     }
 
@@ -36,7 +36,7 @@ public final class BundleStacks {
         if (stack.isEmpty()) {
             return null;
         }
-        return new BundleContents(List.of(ItemStackTemplate.fromNonEmptyStack(stack, 1))).weight().result().orElse(null);
+        return new BundleContents(List.of(ItemStackTemplate.fromNonEmptyStack(stack.copyWithCount(1)))).weight().result().orElse(null);
     }
 
     public static int totalCount(BundleContents contents) {
