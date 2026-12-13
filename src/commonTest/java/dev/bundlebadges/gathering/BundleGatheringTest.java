@@ -17,10 +17,12 @@ import net.minecraft.network.HashedStack;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.HashOps;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.SuspiciousStewEffects;
 import org.apache.commons.lang3.math.Fraction;
 
 public final class BundleGatheringTest {
@@ -30,6 +32,7 @@ public final class BundleGatheringTest {
     public static void run() {
         exactMatchesOnly();
         durability();
+        suspiciousStew();
         partialCapacity();
         fullBundle();
         takingOrder();
@@ -40,6 +43,35 @@ public final class BundleGatheringTest {
         inventoryScope();
         lockMask();
         requestCodec();
+    }
+
+    private static void suspiciousStew() {
+        ItemStack first = new ItemStack(Items.SUSPICIOUS_STEW);
+        first.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, new SuspiciousStewEffects(List.of(
+                new SuspiciousStewEffects.Entry(MobEffects.POISON, 100))));
+        ItemStack second = new ItemStack(Items.SUSPICIOUS_STEW);
+        second.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, new SuspiciousStewEffects(List.of(
+                new SuspiciousStewEffects.Entry(MobEffects.NIGHT_VISION, 200))));
+        ItemStack named = second.copy();
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("Named"));
+        for (boolean ignoreDurability : List.of(true, false)) {
+            var gathered = BundleGathering.plan(contents(first), Fraction.getFraction(3, 1),
+                    List.of(named, second, first), ignoreDurability).orElseThrow();
+            check(gathered.outcome() == BundleGathering.Outcome.GATHERED, "Stew effects never filter gathering");
+            same(gathered.remaining().getFirst(), named, "Stew names still matter");
+            var bowls = gathered.contents().items();
+            same(bowls.get(0).create(), first, "Original stew stays first");
+            same(bowls.get(1).create(), second, "Different effect and duration survive gathering");
+            same(bowls.get(2).create(), first, "Matching effects do not reorder bowls");
+
+            var target = new BundleDumping.Destination(first, ItemStack::getMaxStackSize);
+            var empty = new BundleDumping.Destination(ItemStack.EMPTY, ItemStack::getMaxStackSize);
+            var dumped = BundleDumping.plan(contents(named, second), List.of(target, empty), ignoreDurability);
+            check(dumped.outcome() == BundleDumping.Outcome.DUMPED, "Stew effects never filter deposit");
+            same(dumped.contents().items().getFirst().create(), named, "Named stew stays in the bundle");
+            same(dumped.destinationItems().getFirst(), first, "Destination stew keeps its effect");
+            same(dumped.destinationItems().getLast(), second, "Deposited stew keeps its effect");
+        }
     }
 
     private static void durability() {

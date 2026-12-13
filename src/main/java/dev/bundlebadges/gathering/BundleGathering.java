@@ -2,14 +2,15 @@ package dev.bundlebadges.gathering;
 
 import dev.bundlebadges.bundle.BundleStacks;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
 import org.apache.commons.lang3.math.Fraction;
 
@@ -40,15 +41,17 @@ public final class BundleGathering {
         if (used == null) {
             return Optional.empty();
         }
-        Map<StackKey, Group> groups = new LinkedHashMap<>();
-        current.items().stream().map(template -> template.create()).filter(stack -> !stack.isEmpty()).forEach(stack -> groups.computeIfAbsent(
-                        StackKey.of(stack), key -> new Group(stack.copyWithCount(1)))
-                .count += stack.getCount());
-
-        // Match by the configured key, but only combine stacks with identical components.
-        Set<StackKey> matches = ignoreDurability
-                ? groups.keySet().stream().map(StackKey::withoutDamage).collect(Collectors.toSet())
-                : groups.keySet();
+        List<Group> groups = new ArrayList<>();
+        Map<StackKey, Group> mergeable = new HashMap<>();
+        Set<StackKey> matches = new HashSet<>();
+        for (ItemStackTemplate template : current.items()) {
+            ItemStack stack = template.create();
+            if (!stack.isEmpty()) {
+                StackKey key = StackKey.of(stack);
+                matches.add(key.forTransfer(ignoreDurability));
+                add(groups, mergeable, key, stack, stack.getCount());
+            }
+        }
         Fraction free = maxWeight.subtract(used);
         List<ItemStack> remaining = new ArrayList<>(sources.size());
         boolean matched = false;
@@ -61,7 +64,7 @@ public final class BundleGathering {
                 continue;
             }
             StackKey key = StackKey.of(rest);
-            if (!matches.contains(ignoreDurability ? key.withoutDamage() : key)) {
+            if (!matches.contains(key.forTransfer(ignoreDurability))) {
                 continue;
             }
             Fraction unit = BundleStacks.unitWeight(rest);
@@ -71,7 +74,7 @@ public final class BundleGathering {
             matched = true;
             int fit = fittingCount(free, unit, rest.getCount());
             if (fit > 0) {
-                groups.computeIfAbsent(key, ignored -> new Group(rest.copyWithCount(1))).count += fit;
+                add(groups, mergeable, key, rest, fit);
                 free = free.subtract(unit.multiplyBy(Fraction.getFraction(fit, 1)));
                 rest.shrink(fit);
                 moved += fit;
@@ -83,11 +86,24 @@ public final class BundleGathering {
             return Optional.of(new Plan(outcome, current, List.copyOf(remaining)));
         }
         List<ItemStackTemplate> entries = new ArrayList<>();
-        for (Group group : groups.values()) {
+        for (Group group : groups) {
             BundleStacks.addInStacks(entries, group.prototype, group.count);
         }
         Outcome outcome = leftBehind ? Outcome.FILLED : Outcome.GATHERED;
         return Optional.of(new Plan(outcome, new BundleContents(List.copyOf(entries)), List.copyOf(remaining)));
+    }
+
+    private static void add(List<Group> groups, Map<StackKey, Group> mergeable, StackKey key, ItemStack stack, int count) {
+        // Grouping bowls by their hidden effects would reveal matches through changes in order.
+        Group group = mergeable.get(key);
+        if (group == null) {
+            group = new Group(stack.copyWithCount(1));
+            groups.add(group);
+            if (key.item().value() != Items.SUSPICIOUS_STEW) {
+                mergeable.put(key, group);
+            }
+        }
+        group.count += count;
     }
 
     private static int fittingCount(Fraction free, Fraction unit, int available) {

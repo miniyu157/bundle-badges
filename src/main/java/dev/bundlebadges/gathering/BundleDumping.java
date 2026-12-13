@@ -31,7 +31,7 @@ public final class BundleDumping {
         List<ItemStack> matches = new ArrayList<>();
         boolean moved = false;
         for (ItemStack entry : remaining) {
-            StackKey key = ignoreDurability ? StackKey.of(entry).withoutDamage() : null;
+            StackKey key = StackKey.of(entry).forTransfer(ignoreDurability);
             boolean matched = false;
             for (int index = 0; index < destinations.size(); index++) {
                 ItemStack target = destinations.get(index).item();
@@ -41,9 +41,9 @@ public final class BundleDumping {
                     if (entry.isEmpty()) {
                         break;
                     }
-                } else if (!matched && ignoreDurability && ItemStack.isSameItem(entry, target)
-                        && key.equals(StackKey.of(target).withoutDamage())) {
-                    // A different durability qualifies the entry for an empty slot only.
+                } else if (!matched && ItemStack.isSameItem(entry, target)
+                        && key.equals(StackKey.of(target).forTransfer(ignoreDurability))) {
+                    // A match with different components qualifies for an empty slot only.
                     matched = true;
                 }
             }
