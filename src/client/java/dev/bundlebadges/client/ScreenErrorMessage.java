@@ -1,5 +1,6 @@
 package dev.bundlebadges.client;
 
+import dev.bundlebadges.client.platform.ClientPlatform;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -16,8 +17,7 @@ public final class ScreenErrorMessage {
 
     public static void initialize() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            ScreenEvents.afterExtract(screen).register((current, graphics, mouseX, mouseY, delta) ->
-                    draw(current, graphics));
+            ClientPlatform.afterExtract(screen, ScreenErrorMessage::draw);
             ScreenEvents.remove(screen).register(current -> {
                 if (owner == current) {
                     owner = null;

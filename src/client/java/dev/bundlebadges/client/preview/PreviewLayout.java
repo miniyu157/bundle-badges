@@ -2,6 +2,7 @@ package dev.bundlebadges.client.preview;
 
 import dev.bundlebadges.client.config.ClientConfig;
 import dev.bundlebadges.client.mixin.BundleTooltipAccess;
+import dev.bundlebadges.client.platform.ClientPlatform;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -66,7 +67,7 @@ public final class PreviewLayout {
                             List<ClientTooltipComponent> components, int x, int y, int width) {
         int maxWidth = components.stream().mapToInt(component -> component.getWidth(font)).max().orElse(0);
         int height = components.stream().mapToInt(component -> component.getHeight(font)).sum() + 2;
-        graphics.tooltip(font, components, x + width / 2 - maxWidth / 2, y - height - 8,
-                BOUNDED_POSITIONER, stack.get(DataComponents.TOOLTIP_STYLE), false);
+        ClientPlatform.drawTooltip(graphics, font, components, x + width / 2 - maxWidth / 2, y - height - 8,
+                BOUNDED_POSITIONER, stack.get(DataComponents.TOOLTIP_STYLE));
     }
 }

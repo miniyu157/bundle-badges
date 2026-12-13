@@ -1,0 +1,128 @@
+import groovy.json.JsonOutput
+import java.security.MessageDigest
+import me.modmuss50.mpp.PublishModTask
+
+plugins {
+    id 'me.modmuss50.mod-publish-plugin' version '2.2.1'
+}
+
+stonecutter.active '26.4'
+
+def minecraftTargets = providers.gradleProperty('minecraft_targets').get().split(',').collect { it.trim() }
+def targetTaskHint = { String taskName ->
+    minecraftTargets.collect { ":${it}:${taskName}" }.join(' or ')
+}
+
+def targetTasks = ['runClient', 'runServer', 'downloadAssets']
+def unqualifiedTargetTask = gradle.startParameter.taskNames.find {
+    it in targetTasks || it in targetTasks.collect { name -> ":${name}" }
+}
+if (unqualifiedTargetTask != null) {
+    def taskName = unqualifiedTargetTask.tokenize(':').last()
+    throw new GradleException("Choose a target: ${targetTaskHint(taskName)}")
+}
+
+tasks.register('assemble') {
+    dependsOn stonecutter.tasks.names('assemble')
+}
+
+tasks.register('check') {
+    dependsOn stonecutter.tasks.names('check')
+}
+
+tasks.register('build') {
+    group = 'build'
+    dependsOn 'assemble', 'check'
+}
+
+tasks.register('clean', Delete) {
+    group = 'build'
+    delete layout.buildDirectory
+}
+
+['commonTest', 'clientTest'].each { taskName ->
+    tasks.register(taskName) {
+        group = 'verification'
+        description = "Runs ${taskName} for every Minecraft target."
+        dependsOn stonecutter.tasks.names(taskName)
+    }
+}
+
+['runClient', 'runServer', 'downloadAssets'].each { taskName ->
+    tasks.register(taskName) {
+        group = 'fabric'
+        description = 'Requires an explicit Minecraft target.'
+        doLast {
+            throw new GradleException("Choose a target: ${targetTaskHint(name)}")
+        }
+    }
+}
+
+abstract class ReleaseManifest extends DefaultTask {
+    @InputFiles @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract ConfigurableFileCollection getArchives()
+    @Input abstract MapProperty<String, Map<String, String>> getTargets()
+    @OutputFile abstract RegularFileProperty getManifestFile()
+
+    @TaskAction
+    void writeManifest() {
+        if (archives.files.empty) {
+            throw new GradleException('No release archives were selected')
+        }
+        def entries = archives.files.sort { it.name }.collect { archive ->
+            def digest = MessageDigest.getInstance('SHA-256')
+            archive.withInputStream { input ->
+                byte[] buffer = new byte[8192]
+                int count
+                while ((count = input.read(buffer)) != -1) {
+                    digest.update(buffer, 0, count)
+                }
+            }
+            [file: archive.name, sha256: digest.digest().encodeHex().toString()] + targets.get()[archive.name]
+        }
+        def output = manifestFile.get().asFile
+        output.parentFile.mkdirs()
+        output.text = JsonOutput.prettyPrint(JsonOutput.toJson([artifacts: entries])) + '\n'
+    }
+}
+
+def archiveFiles = []
+def releaseTargets = [:]
+minecraftTargets.each { minecraft ->
+    def configFile = layout.projectDirectory.file("versions/${minecraft}/target.properties")
+    def config = new Properties()
+    config.load(new StringReader(providers.fileContents(configFile).asText.get()))
+    def modVersion = "${providers.gradleProperty('version').get()}+${minecraft}"
+    ['', '-sources'].each { suffix ->
+        def filename = "bundle_badges-${modVersion}${suffix}.jar"
+        archiveFiles.add(layout.buildDirectory.file("versions/${minecraft}/libs/${filename}"))
+        releaseTargets[filename.toString()] =
+                [minecraft: minecraft, version: modVersion.toString(), loader: config.loader_version,
+                 fabricApi: config.fabric_api_version, modMenu: config.modmenu_version, java: config.java_version,
+                 type: suffix ? 'sources' : 'mod']
+    }
+}
+def releaseArchives = files(archiveFiles)
+
+def releaseManifest = tasks.register('releaseManifest', ReleaseManifest) {
+    dependsOn 'build'
+    archives.from(releaseArchives)
+    targets.set(releaseTargets)
+    manifestFile.set(layout.buildDirectory.file('release/manifest.json'))
+}
+
+tasks.register('prepareRelease', Sync) {
+    group = 'distribution'
+    description = 'Checks all targets and collects their JARs with a SHA-256 manifest.'
+    dependsOn 'build'
+    from(releaseArchives)
+    from(releaseManifest.flatMap { it.manifestFile })
+    into(layout.buildDirectory.dir('distributions'))
+}
+
+apply from: 'gradle/publishing.gradle'
+
+// Gate every destination, including direct invocations of individual publishing tasks.
+tasks.withType(PublishModTask).configureEach {
+    dependsOn tasks.named('validateRelease'), tasks.named('prepareRelease')
+}

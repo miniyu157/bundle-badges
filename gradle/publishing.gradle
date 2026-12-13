@@ -1,0 +1,90 @@
+abstract class ValidateRelease extends DefaultTask {
+    @Input abstract Property<String> getReleaseTag()
+    @Input abstract Property<String> getModVersion()
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getReleaseNotes()
+    @Input abstract Property<Boolean> getDryRun()
+    @Input abstract Property<Boolean> getHasGithubToken()
+    @Input abstract Property<Boolean> getHasModrinthPat()
+
+    @TaskAction
+    void validate() {
+        if (releaseTag.get() != "v${modVersion.get()}") {
+            throw new GradleException("Tag ${releaseTag.get()} does not match version ${modVersion.get()}")
+        }
+        if (!releaseNotes.get().asFile.text.trim()) {
+            throw new GradleException('Release notes must not be empty')
+        }
+        if (!dryRun.get()) {
+            def missing = []
+            if (!hasGithubToken.get()) missing.add('GITHUB_TOKEN')
+            if (!hasModrinthPat.get()) missing.add('MODRINTH_PAT')
+            if (missing) throw new GradleException("Missing release credentials: ${missing.join(', ')}")
+        }
+    }
+}
+
+def modVersion = providers.gradleProperty('version')
+def releaseTag = providers.environmentVariable('RELEASE_TAG').orElse(modVersion.map { "v${it}" })
+def notesPath = providers.environmentVariable('RELEASE_NOTES').orElse(releaseTag.map { "docs/releases/${it}.md" })
+def releaseNotes = layout.projectDirectory.file(notesPath)
+def releaseDryRun = providers.gradleProperty('publishDryRun').orElse('false').map {
+    if (!(it in ['true', 'false'])) throw new GradleException('publishDryRun must be true or false')
+    it == 'true'
+}
+def githubToken = providers.environmentVariable('GITHUB_TOKEN')
+def modrinthPat = providers.environmentVariable('MODRINTH_PAT')
+def targets = providers.gradleProperty('minecraft_targets').get().split(',').collect { it.trim() }
+def distributions = layout.buildDirectory.dir('distributions')
+def modJars = targets.collect { minecraft ->
+    distributions.map { it.file("bundle_badges-${modVersion.get()}+${minecraft}.jar") }
+}
+def sourcesJars = targets.collect { minecraft ->
+    distributions.map { it.file("bundle_badges-${modVersion.get()}+${minecraft}-sources.jar") }
+}
+
+def validateRelease = tasks.register('validateRelease', ValidateRelease) { task ->
+    group = 'verification'
+    description = 'Checks the release tag, notes and credentials before any upload.'
+    task.releaseTag.set(releaseTag)
+    task.modVersion.set(modVersion)
+    task.releaseNotes.set(releaseNotes)
+    task.dryRun.set(releaseDryRun)
+    task.hasGithubToken.set(githubToken.map { !it.trim().isEmpty() }.orElse(false))
+    task.hasModrinthPat.set(modrinthPat.map { !it.trim().isEmpty() }.orElse(false))
+}
+
+publishMods {
+    dryRun = releaseDryRun
+    version = modVersion
+    changelog = providers.fileContents(releaseNotes).asText
+    type = STABLE
+    modLoaders.add('fabric')
+
+    github {
+        accessToken = githubToken
+        repository = providers.environmentVariable('GITHUB_REPOSITORY').orElse('miniyu157/bundle-badges')
+        commitish = providers.environmentVariable('RELEASE_COMMITISH')
+                .orElse(providers.environmentVariable('GITHUB_SHA'))
+                .orElse('main')
+        tagName = releaseTag
+        displayName = releaseTag.map { "Bundle Badges ${it}" }
+        file = modJars.first()
+        additionalFiles.from(modJars.drop(1), sourcesJars, distributions.map { it.file('manifest.json') })
+    }
+
+    targets.eachWithIndex { minecraft, index ->
+        modrinth("modrinth${minecraft.replace('.', '_')}") {
+            accessToken = modrinthPat
+            projectId = providers.gradleProperty('modrinth_project_id')
+            version = modVersion.map { "${it}+${minecraft}" }
+            displayName = modVersion.map { "Bundle Badges ${it} for Minecraft ${minecraft}" }
+            file = modJars[index]
+            minecraftVersions.add(minecraft)
+            requires('fabric-api')
+            optional('modmenu')
+            optional('metal-bundles')
+            optional('travelersbackpack')
+            optional('inventory-profiles-next')
+        }
+    }
+}

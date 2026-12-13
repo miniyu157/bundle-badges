@@ -9,4 +9,17 @@ pluginManagement {
     }
 }
 
+plugins {
+    id 'dev.kikugie.stonecutter' version '0.10.1'
+}
+
 rootProject.name = 'bundle_badges'
+
+stonecutter {
+    kotlinController = false
+    centralScript = 'build.gradle'
+    create(rootProject) {
+        versions(providers.gradleProperty('minecraft_targets').get().split(',').collect { it.trim() } as String[])
+        vcsVersion = '26.4'
+    }
+}

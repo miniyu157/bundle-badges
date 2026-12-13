@@ -5,7 +5,7 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 import numpy as np
-from assets import MinecraftAssets, loom_asset_index, loom_cache
+from assets import MinecraftAssets, loom_asset_index, loom_cache, minecraft_targets
 from mc import (
     Canvas,
     Font,
@@ -351,8 +351,11 @@ def render(assets, font, text):
 
 
 def main():
+    targets = minecraft_targets(REPO_ROOT)
+    target_examples = ' or '.join(targets) if targets else 'e.g. 26.3 or 26.4'
     parser = argparse.ArgumentParser(description='Render Bundle Badges showcase images.')
     parser.add_argument('language', nargs='?', choices=('en', 'zh', 'all'), default='en')
+    parser.add_argument('--minecraft', help=f'Minecraft target, {target_examples} (required for cache lookup)')
     parser.add_argument('--client-jar', type=Path, help='Minecraft client JAR (default: Fabric Loom cache)')
     parser.add_argument('--asset-index', type=Path, help='Minecraft asset index JSON (default: Fabric Loom cache)')
     parser.add_argument('--output-dir', type=Path, default=OUTPUT_DIR, help='PNG directory (default: build/showcase)')
@@ -363,7 +366,7 @@ def main():
     asset_index = args.asset_index
     try:
         if client_jar is None or asset_index is None:
-            cache, version = loom_cache(REPO_ROOT)
+            cache, version = loom_cache(REPO_ROOT, args.minecraft)
             client_jar = client_jar or cache / version / 'minecraft-client.jar'
             asset_index = asset_index or loom_asset_index(cache, version)
 
@@ -379,7 +382,9 @@ def main():
                 print(output)
     except FileNotFoundError as error:
         if args.client_jar is None or args.asset_index is None:
-            parser.exit(1, f'{error}\nRun Gradle downloadAssets or provide --client-jar and --asset-index.\n')
+            download_hint = ' or '.join(f':{target}:downloadAssets' for target in targets) if targets else ':<target>:downloadAssets'
+            parser.exit(1, f'{error}\nRun {download_hint} for the selected target, '
+                        'or provide --client-jar and --asset-index.\n')
         parser.exit(1, f'{error}\n')
     except (OSError, ValueError, KeyError, BadZipFile) as error:
         parser.exit(1, f'{error}\n')

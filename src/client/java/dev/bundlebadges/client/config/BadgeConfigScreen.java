@@ -2,6 +2,7 @@ package dev.bundlebadges.client.config;
 
 import dev.bundlebadges.BundleBadges;
 import dev.bundlebadges.client.KeyBindings;
+import dev.bundlebadges.client.platform.ClientPlatform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -17,7 +18,6 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -220,7 +220,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         }
     }
 
-    private static final class CompactHeaderWidget extends AbstractWidget {
+    private static final class CompactHeaderWidget extends ClientPlatform.Widget {
         private final Font font;
 
         private CompactHeaderWidget(int width, Component message, Font font) {
@@ -230,7 +230,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void draw(GuiGraphicsExtractor graphics) {
             int x = getX() + (getWidth() - font.width(getMessage())) / 2;
             graphics.text(font, getMessage(), x, getY() + 4, 0xFFAAAAAA, false);
         }
@@ -241,7 +241,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         }
     }
 
-    private static final class GuideWidget extends AbstractWidget {
+    private static final class GuideWidget extends ClientPlatform.Widget {
         private final Font font;
 
         private GuideWidget(int width, int height, Font font) {
@@ -251,11 +251,10 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void draw(GuiGraphicsExtractor graphics) {
             int iconX = getX() + 4;
             int iconY = getY() + (getHeight() - 32) / 2;
-            graphics.blit(RenderPipelines.GUI_TEXTURED, MOD_ICON, iconX, iconY, 0.0f, 0.0f,
-                    32, 32, 32, 32);
+            ClientPlatform.drawIcon(graphics, MOD_ICON, iconX, iconY, 32);
             int textX = iconX + 40;
             int textWidth = Math.max(1, getX() + getWidth() - textX);
             int lineHeight = font.lineHeight;

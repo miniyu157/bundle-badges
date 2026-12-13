@@ -1,6 +1,29 @@
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+
 plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
+
+def targetFile = layout.projectDirectory.file('target.properties')
+def target = new Properties()
+target.load(new StringReader(providers.fileContents(targetFile).asText.get()))
+['minecraft_version', 'minecraft_dependency', 'loader_version', 'loader_dependency',
+ 'fabric_api_version', 'fabric_api_dependency', 'modmenu_version', 'java_version',
+ 'mixin_compatibility_level'].each { key ->
+    if (!target.getProperty(key)?.trim()) {
+        throw new GradleException("Missing ${key} in ${targetFile.asFile}")
+    }
+}
+def targetVersion = target.minecraft_version
+if (targetVersion != stonecutter.current.version) {
+    throw new GradleException("Minecraft target ${targetVersion} does not match Stonecutter ${stonecutter.current.version}")
+}
+def javaVersion = Integer.parseInt(target.java_version)
+version = "${providers.gradleProperty('version').get()}+${targetVersion}"
+group = providers.gradleProperty('group').get()
+base.archivesName = 'bundle_badges'
+layout.buildDirectory = rootProject.layout.buildDirectory.dir("versions/${targetVersion}")
 
 loom {
     splitEnvironmentSourceSets()
@@ -11,6 +34,11 @@ loom {
             sourceSet sourceSets.client
         }
     }
+    runs {
+        configureEach {
+            runDir = rootProject.file("run/${targetVersion}").absolutePath
+        }
+    }
 }
 
 repositories {
@@ -18,38 +46,40 @@ repositories {
 }
 
 dependencies {
-    clientImplementation 'com.terraformersmc:modmenu:21.0.1'
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    clientImplementation "com.terraformersmc:modmenu:${target.modmenu_version}"
+    minecraft "com.mojang:minecraft:${targetVersion}"
+    implementation "net.fabricmc:fabric-loader:${target.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${target.fabric_api_version}"
 }
 
+def metadata = [version: version.toString(), minecraft_dependency: target.minecraft_dependency,
+                loader_dependency: target.loader_dependency, fabric_api_dependency: target.fabric_api_dependency,
+                java_version: target.java_version, mixin_compatibility_level: target.mixin_compatibility_level]
 processResources {
-    def modVersion = project.version.toString()
-    inputs.property 'version', modVersion
+    inputs.properties(metadata)
 
-    filesMatching('fabric.mod.json') {
-        expand(version: modVersion) {
+    filesMatching(['fabric.mod.json', 'bundle_badges.client.mixins.json']) {
+        expand(metadata) {
             escapeBackslash = true
         }
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 25
+    options.release = javaVersion
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
     withSourcesJar()
 }
 
 tasks.named('jar') {
-    from('LICENSE')
+    from(rootProject.file('LICENSE'))
 }
 
 tasks.named('sourcesJar') {
-    from('LICENSE')
+    from(rootProject.file('LICENSE'))
 }
 
 sourceSets {
@@ -68,8 +98,10 @@ tasks.register('commonTest', JavaExec) {
     classpath = sourceSets.commonTest.runtimeClasspath
     mainClass = 'dev.bundlebadges.test.CommonTests'
     javaLauncher = javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.of(25)
+        languageVersion = JavaLanguageVersion.of(javaVersion)
     }
+    workingDir = layout.buildDirectory.dir('test-run').get().asFile
+    doFirst { workingDir.mkdirs() }
 }
 
 tasks.register('clientTest', JavaExec) {
@@ -77,10 +109,59 @@ tasks.register('clientTest', JavaExec) {
     classpath = sourceSets.clientTest.runtimeClasspath
     mainClass = 'dev.bundlebadges.test.ClientTests'
     javaLauncher = javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.of(25)
+        languageVersion = JavaLanguageVersion.of(javaVersion)
+    }
+    workingDir = layout.buildDirectory.dir('test-run').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
+abstract class VerifyModJar extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getArchive()
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getSourcesArchive()
+    @Input abstract MapProperty<String, String> getExpectedMetadata()
+
+    @TaskAction
+    void verify() {
+        def expected = expectedMetadata.get()
+        new ZipFile(archive.get().asFile).withCloseable { zip ->
+            def json = { String name ->
+                def entry = zip.getEntry(name)
+                if (entry == null) throw new GradleException("Missing ${name} in ${archive.get().asFile.name}")
+                zip.getInputStream(entry).withCloseable { new JsonSlurper().parse(it) }
+            }
+            def mod = json('fabric.mod.json')
+            def mixins = json('bundle_badges.client.mixins.json')
+            if (mod.version != expected.version || mod.depends.minecraft != expected.minecraft_dependency
+                    || mod.depends.fabricloader != expected.loader_dependency
+                    || mod.depends.'fabric-api' != expected.fabric_api_dependency
+                    || mod.depends.java != ">=${expected.java_version}"
+                    || mixins.compatibilityLevel != expected.mixin_compatibility_level) {
+                throw new GradleException("Incorrect version metadata in ${archive.get().asFile.name}")
+            }
+            if (zip.entries().any { it.name.endsWith('Test.class') || it.name.startsWith('dev/bundlebadges/test/') }) {
+                throw new GradleException('Test classes must not be included in the mod JAR')
+            }
+            if (zip.getEntry('dev/bundlebadges/client/platform/ClientPlatform.class') == null
+                    || zip.getEntry('dev/bundlebadges/client/mixin/ContainerScreenAccess.class') == null) {
+                throw new GradleException('Version-specific client classes are missing')
+            }
+        }
+        new ZipFile(sourcesArchive.get().asFile).withCloseable { zip ->
+            ['dev/bundlebadges/BundleBadges.java', 'dev/bundlebadges/client/BundleBadgesClient.java',
+             'dev/bundlebadges/client/platform/ClientPlatform.java',
+             'dev/bundlebadges/client/mixin/ContainerScreenAccess.java'].each { name ->
+                if (zip.getEntry(name) == null) throw new GradleException("Missing ${name} in sources JAR")
+            }
+        }
     }
 }
 
+tasks.register('verifyModJar', VerifyModJar) {
+    archive.set(tasks.named('jar').flatMap { it.archiveFile })
+    sourcesArchive.set(tasks.named('sourcesJar').flatMap { it.archiveFile })
+    expectedMetadata.set(metadata)
+}
+
 tasks.named('check') {
-    dependsOn 'commonTest', 'clientTest'
+    dependsOn 'commonTest', 'clientTest', 'verifyModJar'
 }

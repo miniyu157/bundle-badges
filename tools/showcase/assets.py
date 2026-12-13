@@ -8,15 +8,31 @@ from pathlib import Path
 from PIL import Image
 
 
-def loom_cache(repo_root):
-    with (repo_root / 'gradle.properties').open(encoding='utf-8') as properties:
+def _read_property(path, key_name):
+    with path.open(encoding='utf-8') as properties:
         for line in properties:
             key, _, value = line.partition('=')
-            if key.strip() == 'minecraft_version':
-                version = value.strip()
-                break
-        else:
-            raise ValueError('minecraft_version is missing in gradle.properties')
+            if key.strip() == key_name:
+                return value.strip()
+    return None
+
+
+def minecraft_targets(repo_root):
+    raw = _read_property(repo_root / 'gradle.properties', 'minecraft_targets')
+    if not raw:
+        return []
+    return [target.strip() for target in raw.split(',') if target.strip()]
+
+
+def loom_cache(repo_root, target):
+    if not target:
+        raise ValueError('Specify --minecraft, or provide both --client-jar and --asset-index')
+    # Accept only a target directory name, never an arbitrary relative path.
+    if Path(target).name != target or target in ('.', '..'):
+        raise ValueError(f'Invalid Minecraft target: {target}')
+    version = _read_property(repo_root / 'versions' / target / 'target.properties', 'minecraft_version')
+    if not version:
+        raise ValueError(f'minecraft_version is missing for target {target}')
 
     gradle_home = Path(os.environ.get('GRADLE_USER_HOME') or Path.home() / '.gradle').expanduser()
     cache = gradle_home / 'caches' / 'fabric-loom'

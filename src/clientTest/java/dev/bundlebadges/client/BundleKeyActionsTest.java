@@ -6,7 +6,6 @@ import static org.lwjgl.sdl.SDLKeycode.SDL_KMOD_RSHIFT;
 import static org.lwjgl.sdl.SDLKeycode.SDL_KMOD_SHIFT;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.input.KeyEvent;
 
 public final class BundleKeyActionsTest {
     private BundleKeyActionsTest() {
@@ -23,6 +22,6 @@ public final class BundleKeyActionsTest {
     }
 
     private static boolean dump(int key, int modifiers) {
-        return BundleKeyAction.hasAdditionalShift(new KeyEvent(key, 0, modifiers));
+        return BundleKeyAction.hasAdditionalShift(KeyEvents.press(key, modifiers));
     }
 }

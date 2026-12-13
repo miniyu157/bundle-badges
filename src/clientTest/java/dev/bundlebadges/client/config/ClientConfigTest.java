@@ -12,7 +12,7 @@ public final class ClientConfigTest {
     }
 
     public static void run() throws IOException {
-        Path directory = Files.createTempDirectory(Path.of("build"), "client-config-test-");
+        Path directory = Files.createTempDirectory(Files.createDirectories(Path.of("build")), "client-config-test-");
         Path path = directory.resolve("bundle_badges.json");
         try {
             ClientConfig.load(path);

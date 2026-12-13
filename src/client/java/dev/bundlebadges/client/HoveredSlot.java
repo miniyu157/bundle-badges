@@ -1,6 +1,7 @@
 package dev.bundlebadges.client;
 
 import dev.bundlebadges.client.mixin.ContainerScreenAccess;
+import dev.bundlebadges.client.platform.ClientPlatform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -14,9 +15,7 @@ record HoveredSlot(AbstractContainerScreen<?> screen, Slot slot, int slotId) {
         if (screen == null) {
             return null;
         }
-        Slot slot = ((ContainerScreenAccess) screen).bundleBadges$getSlot(
-                client.mouseHandler.getScaledXPos(client.getWindow()),
-                client.mouseHandler.getScaledYPos(client.getWindow()));
+        Slot slot = ClientPlatform.hoveredSlot(client, screen);
         if (slot == null || !slot.isActive() || slot.isFake()) {
             return null;
         }
