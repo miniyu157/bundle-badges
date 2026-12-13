@@ -33,6 +33,9 @@ public final class BundleStacks {
      * BundleContents so that vanilla's special weights for nested bundles and beehives apply.
      */
     public static Fraction unitWeight(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return null;
+        }
         return new BundleContents(List.of(ItemStackTemplate.fromNonEmptyStack(stack, 1))).weight().result().orElse(null);
     }
 

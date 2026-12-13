@@ -19,6 +19,9 @@ public final class BundleWeightHintsTest {
     }
 
     public static void run() {
+        check(BundleWeightHints.level(ItemStack.EMPTY) == Level.REGULAR, "Empty preview slots have no tint");
+        check(BundleWeightHints.line(ItemStack.EMPTY, Fraction.ONE).isEmpty(), "Empty slots add no weight line");
+
         ItemStack stone = new ItemStack(Items.STONE, 64);
         check(BundleWeightHints.level(stone) == Level.REGULAR, "Items stacking to 64 are regular");
         check(BundleWeightHints.line(stone, Fraction.ONE).isEmpty(), "Regular items add no weight line");
