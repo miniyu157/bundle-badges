@@ -57,6 +57,9 @@ def metadata = [version: version.toString(), minecraft_dependency: target.minecr
                 java_version: target.java_version, mixin_compatibility_level: target.mixin_compatibility_level]
 processResources {
     inputs.properties(metadata)
+    from(rootProject.tasks.named('generateBuildInfo')) {
+        into 'META-INF/bundle_badges'
+    }
 
     filesMatching(['fabric.mod.json', 'bundle_badges.client.mixins.json']) {
         expand(metadata) {
@@ -130,6 +133,23 @@ abstract class VerifyModJar extends DefaultTask {
                 zip.getInputStream(entry).withCloseable { new JsonSlurper().parse(it) }
             }
             def mod = json('fabric.mod.json')
+            def info = json('META-INF/bundle_badges/build-info.json')
+            if (!(info.version instanceof String) || info.version.isBlank() || !(info.release instanceof Boolean)) {
+                throw new GradleException("Invalid build information in ${archive.get().asFile.name}")
+            }
+            if (info.containsKey('commit')) {
+                def count = info.commitsSinceRelease
+                if (!(info.commit instanceof String) || !(info.commit ==~ /[0-9a-f]{40}|[0-9a-f]{64}/)
+                        || !(info.committedAt instanceof String) || !info.committedAt.endsWith('Z')
+                        || !(info.dirty instanceof Boolean) || !info.containsKey('commitsSinceRelease')
+                        || (count != null && (!(count instanceof Integer) || count < 0))
+                        || (info.release && (info.dirty || count != 0))) {
+                    throw new GradleException("Invalid Git metadata in ${archive.get().asFile.name}")
+                }
+                java.time.Instant.parse(info.committedAt)
+            } else if (info.version != 'dev' || info.release) {
+                throw new GradleException("Missing Git metadata in ${archive.get().asFile.name}")
+            }
             def mixins = json('bundle_badges.client.mixins.json')
             if (mod.version != expected.version || mod.depends.minecraft != expected.minecraft_dependency
                     || mod.depends.fabricloader != expected.loader_dependency

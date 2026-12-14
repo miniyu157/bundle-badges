@@ -1,0 +1,53 @@
+import groovy.json.JsonOutput
+import java.time.Instant
+import javax.inject.Inject
+
+abstract class GenerateBuildInfo extends DefaultTask {
+    @Inject abstract ExecOperations getExecOperations()
+    @Input abstract Property<String> getModVersion()
+    @OutputFile abstract RegularFileProperty getInfoFile()
+
+    private String git(List<String> arguments) {
+        def output = new ByteArrayOutputStream()
+        execOperations.exec {
+            commandLine(['git'] + arguments)
+            standardOutput = output
+            errorOutput = new ByteArrayOutputStream()
+        }
+        return output.toString('UTF-8').trim()
+    }
+
+    private Map describeHead() {
+        def head = git(['show', '-s', '--format=%H %ct', 'HEAD']).split(' ')
+        def dirty = !git(['status', '--porcelain', '--untracked-files=normal']).isEmpty()
+        def tags = git(['tag', '--merged', head[0]]).readLines().findAll { it ==~ /v\d+\.\d+\.\d+/ }
+        def tag = tags ? git(['describe', '--tags', '--abbrev=0'] +
+                tags.collect { '--match=' + it } + [head[0]]) : null
+        def distance = tag ? git(['rev-list', '--count', tag + '..' + head[0]]).toInteger() : null
+        return [version: tag ? tag.substring(1) : 'dev',
+                commit: head[0], committedAt: Instant.ofEpochSecond(head[1].toLong()).toString(),
+                commitsSinceRelease: distance, dirty: dirty,
+                release: distance == 0 && tag == 'v' + modVersion.get() && !dirty]
+    }
+
+    @TaskAction
+    void generate() {
+        Map info
+        try {
+            info = describeHead()
+        } catch (GradleException unavailable) {
+            logger.warn('Git metadata unavailable. Using the dev label.')
+            info = [version: 'dev', release: false]
+        }
+        def file = infoFile.get().asFile
+        file.parentFile.mkdirs()
+        file.setText(JsonOutput.prettyPrint(JsonOutput.toJson(info)) + '\n', 'UTF-8')
+    }
+}
+
+tasks.register('generateBuildInfo', GenerateBuildInfo) {
+    // Recheck tags and the worktree even when Gradle reuses the configuration cache.
+    outputs.upToDateWhen { false }
+    modVersion.set(providers.gradleProperty('version'))
+    infoFile.set(layout.buildDirectory.file('generated/build-info/build-info.json'))
+}

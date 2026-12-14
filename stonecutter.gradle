@@ -8,6 +8,8 @@ plugins {
 
 stonecutter.active '26.4'
 
+apply from: 'gradle/build-info.gradle'
+
 def minecraftTargets = providers.gradleProperty('minecraft_targets').get().split(',').collect { it.trim() }
 def targetTaskHint = { String taskName ->
     minecraftTargets.collect { ":${it}:${taskName}" }.join(' or ')

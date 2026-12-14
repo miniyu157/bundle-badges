@@ -25,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           ref: refs/tags/${{ github.event.inputs.tag || github.ref_name }}
       - uses: actions/setup-java@v4
         with:
@@ -46,9 +47,9 @@ jobs:
         run: |
           notes="docs/releases/${RELEASE_TAG}.md"
           if [ ! -f "$notes" ]; then
-            git fetch --depth=1 origin "$DEFAULT_BRANCH"
-            mkdir -p "$(dirname "$notes")"
-            git show "FETCH_HEAD:${notes}" > "$notes"
+            notes="build/${RELEASE_TAG}.md"
+            mkdir -p build
+            git show "origin/$DEFAULT_BRANCH:docs/releases/${RELEASE_TAG}.md" > "$notes"
           fi
           test -s "$notes" || { echo "Missing $notes" >&2; exit 1; }
           echo "RELEASE_NOTES=$notes" >> "$GITHUB_ENV"

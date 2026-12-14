@@ -1,4 +1,5 @@
 abstract class ValidateRelease extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getBuildInfo()
     @Input abstract Property<String> getReleaseTag()
     @Input abstract Property<String> getModVersion()
     @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getReleaseNotes()
@@ -15,6 +16,10 @@ abstract class ValidateRelease extends DefaultTask {
             throw new GradleException('Release notes must not be empty')
         }
         if (!dryRun.get()) {
+            def info = new groovy.json.JsonSlurper().parse(buildInfo.get().asFile)
+            if (!info.release || info.version != modVersion.get() || !info.commit || !info.committedAt) {
+                throw new GradleException("Publishing requires a clean checkout of ${releaseTag.get()}")
+            }
             def missing = []
             if (!hasGithubToken.get()) missing.add('GITHUB_TOKEN')
             if (!hasModrinthPat.get()) missing.add('MODRINTH_PAT')
@@ -46,6 +51,7 @@ def validateRelease = tasks.register('validateRelease', ValidateRelease) { task 
     group = 'verification'
     description = 'Checks the release tag, notes and credentials before any upload.'
     task.releaseTag.set(releaseTag)
+    task.buildInfo.set(tasks.named('generateBuildInfo').flatMap { it.infoFile })
     task.modVersion.set(modVersion)
     task.releaseNotes.set(releaseNotes)
     task.dryRun.set(releaseDryRun)

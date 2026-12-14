@@ -3,6 +3,7 @@ package dev.bundlebadges.client.config;
 import dev.bundlebadges.BundleBadges;
 import dev.bundlebadges.client.KeyBindings;
 import dev.bundlebadges.client.platform.ClientPlatform;
+import java.time.ZoneId;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
@@ -14,6 +15,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.components.SpriteIconButton;
+import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -26,6 +28,8 @@ import net.minecraft.resources.Identifier;
 
 public final class BadgeConfigScreen extends OptionsSubScreen {
     private static final Identifier MOD_ICON = BundleBadges.id("icon.png");
+    private static final BuildInfo BUILD = BuildInfo.load();
+    private StringWidget versionLabel;
 
     private TallOptionsList optionsList;
     private CycleButton<Boolean> badgeToggle;
@@ -41,6 +45,17 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
 
     public BadgeConfigScreen(Screen parent) {
         super(parent, Minecraft.getInstance().options, Component.translatable("bundle_badges.config.title"));
+    }
+
+    @Override
+    protected void addTitle() {
+        super.addTitle();
+        ZoneId zone = ZoneId.systemDefault();
+        var label = BUILD.label(zone);
+        versionLabel = addRenderableWidget(new StringWidget(label, font));
+        if (BUILD.committedAt() != null) {
+            versionLabel.setTooltip(Tooltip.create(BUILD.details(zone)));
+        }
     }
 
     @Override
@@ -144,6 +159,10 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     @Override
     protected void repositionElements() {
         super.repositionElements();
+        int left = width - versionLabel.getWidth() - 6;
+        int middle = layout.getHeaderHeight() / 2;
+        boolean fits = left >= (width + font.width(title)) / 2 + 6;
+        versionLabel.setPosition(left, fits ? middle - font.lineHeight / 2 : middle + font.lineHeight / 2 + 2);
         updateResetButton();
         if (modifierKeyButton != null) {
             modifierKeyButton.setMessage(modifierKeyLabel());
