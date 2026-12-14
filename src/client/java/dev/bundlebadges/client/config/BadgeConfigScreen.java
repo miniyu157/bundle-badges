@@ -53,9 +53,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         ZoneId zone = ZoneId.systemDefault();
         var label = BUILD.label(zone);
         versionLabel = addRenderableWidget(new StringWidget(label, font));
-        if (BUILD.committedAt() != null) {
-            versionLabel.setTooltip(Tooltip.create(BUILD.details(zone)));
-        }
+        versionLabel.setTooltip(Tooltip.create(BUILD.details(zone)));
     }
 
     @Override

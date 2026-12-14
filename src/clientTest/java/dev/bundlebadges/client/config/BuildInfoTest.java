@@ -10,9 +10,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import net.minecraft.ChatFormatting;
+import java.util.HashMap;
+import java.util.Optional;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
 
 public final class BuildInfoTest {
     private BuildInfoTest() {
@@ -31,9 +35,7 @@ public final class BuildInfoTest {
         var build = BuildInfo.parse(json);
         check(build.label(ZoneOffset.UTC).getString().equals("5.5.5 (2026-12-13)"), "UTC date");
         check(build.label(ZoneId.of("Asia/Shanghai")).getString().equals("5.5.5 (2026-12-14)"), "Local date crosses midnight");
-        var tooltip = build.details(ZoneId.of("Asia/Shanghai"));
-        check(tooltip.getString().equals("2026-12-14 06:08:17"), "Tooltip shows local commit time to the second");
-        check(TextColor.fromLegacyFormat(ChatFormatting.BLUE).equals(tooltip.getStyle().getColor()), "Blue date");
+        checkTooltips(time);
         json.addProperty("release", false);
         check(BuildInfo.parse(json).version().getString().equals("5.5.5"), "Exact tag despite project version mismatch");
         json.addProperty("dirty", true);
@@ -50,7 +52,7 @@ public final class BuildInfoTest {
         json.addProperty("version", "dev");
         json.add("commitsSinceRelease", com.google.gson.JsonNull.INSTANCE);
         check(BuildInfo.parse(json).version().getString().equals("dev-gabcdef0-dirty"), "No reachable tag");
-        check(new BuildInfo(Component.literal("5.5.5"), null).label(ZoneOffset.UTC).getString().equals("5.5.5"),
+        check(new BuildInfo("5.5.5", null, null, false, null).label(ZoneOffset.UTC).getString().equals("5.5.5"),
                 "No fabricated date");
         try (var stream = BuildInfo.class.getResourceAsStream("/META-INF/bundle_badges/build-info.json")) {
             check(stream != null, "Generated build information is on the client classpath");
@@ -61,8 +63,73 @@ public final class BuildInfoTest {
         }
     }
 
+    private static void checkTooltips(Instant time) throws IOException {
+        Language original = Language.getInstance();
+        var zone = ZoneId.of("Asia/Shanghai");
+        var missing = BuildInfo.parse(JsonParser.parseString("{\"version\":\"dev\"}").getAsJsonObject());
+        try {
+            Language.inject(language("zh_cn"));
+            String timestamp = "\n提交时间: 2026-12-14 06:08:17";
+            for (boolean dirty : new boolean[]{false, true}) {
+                String suffix = (dirty ? "，已在本地修改" : "") + timestamp;
+                var release = new BuildInfo("5.5.5", "abcdef0", 0, dirty, time);
+                check(release.details(zone).getString().equals("正式版 5.5.5，提交哈希 abcdef0" + suffix), "Release tooltip");
+                var dev = new BuildInfo("5.5.5", "abcdef0", 8, dirty, time).details(zone);
+                check(dev.getString().equals("基于正式版 5.5.5 之后的第 8 个提交，提交哈希 abcdef0" + suffix), "Development tooltip");
+                check(colorOf(dev, "5.5.5") == 0xFFAA00, "Gold release");
+                check(colorOf(dev, "8") == 0x55FF55, "Green distance");
+                check(colorOf(dev, "abcdef0") == 0xFFFF55, "Yellow commit");
+                check(colorOf(dev, "2026-12-14 06:08:17") == 0x55FFFF, "Aqua time");
+                if (dirty) {
+                    check(colorOf(dev, "，已在本地修改") == 0xFF5555, "Red local changes");
+                }
+                var untagged = new BuildInfo("dev", "abcdef0", null, dirty, time);
+                check(untagged.details(zone).getString().equals("开发版，提交哈希 abcdef0" + suffix), "Untagged tooltip");
+            }
+            check(missing.details(zone).getString().equals("开发版，无法获取 Git 提交信息"), "No timestamp without Git");
+            check(colorOf(missing.details(zone), "无法获取 Git 提交信息") == 0xAAAAAA, "Gray fallback");
+            Language.inject(language("en_us"));
+            var dev = new BuildInfo("5.5.5", "abcdef0", 1, true, time);
+            check(dev.details(zone).getString().equals(
+                    "Release 5.5.5 + 1, commit abcdef0, modified locally\nCommit time: 2026-12-14 06:08:17"), "English tooltip");
+            check(missing.details(zone).getString().equals("Development build, Git commit information unavailable"),
+                    "English fallback");
+        } finally {
+            Language.inject(original);
+        }
+    }
+
+    private static Language language(String locale) throws IOException {
+        var translations = new HashMap<String, String>();
+        try (var stream = BuildInfo.class.getResourceAsStream("/assets/bundle_badges/lang/" + locale + ".json")) {
+            Language.loadFromJson(stream, translations::put);
+        }
+        return new Language() {
+            public String getOrDefault(String key, String fallback) {
+                return translations.getOrDefault(key, fallback);
+            }
+
+            public boolean has(String key) {
+                return translations.containsKey(key);
+            }
+
+            public boolean isDefaultRightToLeft() {
+                return false;
+            }
+
+            public FormattedCharSequence getVisualOrder(FormattedText text) {
+                return Language.DEFAULT_INSTANCE.getVisualOrder(text);
+            }
+        };
+    }
+
     private static int colorOf(Component label, String text) {
-        return label.getSiblings().stream().filter(part -> part.getString().equals(text))
-                .findFirst().orElseThrow().getStyle().getColor().getValue();
+        FormattedText.StyledContentConsumer<Integer> findColor = (style, part) ->
+                text.equals(part) ? Optional.of(style.getColor().getValue()) : Optional.empty();
+        //? if >=26.4 {
+        return label.visitUnbounded(findColor, Style.EMPTY).orElseThrow();
+        //?} else {
+        /*return label.visit(findColor, Style.EMPTY).orElseThrow();
+        *///?}
     }
 }

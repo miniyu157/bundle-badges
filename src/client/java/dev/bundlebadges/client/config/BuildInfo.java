@@ -13,7 +13,8 @@ import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
-record BuildInfo(Component version, Instant committedAt) {
+record BuildInfo(String baseVersion, String hash, Integer distance, boolean dirty, Instant committedAt) {
+    private static final String KEY = "bundle_badges.config.build.";
     private static final DateTimeFormatter TIMESTAMP =
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT);
 
@@ -26,32 +27,44 @@ record BuildInfo(Component version, Instant committedAt) {
         } catch (IOException | RuntimeException exception) {
             BundleBadges.LOGGER.warn("Cannot read build information", exception);
         }
-        return new BuildInfo(Component.literal("dev"), null);
+        return new BuildInfo("dev", null, null, false, null);
     }
 
     static BuildInfo parse(JsonObject json) {
-        var version = Component.literal(json.get("version").getAsString());
+        String version = json.get("version").getAsString();
         if (!json.has("commit")) {
-            return new BuildInfo(version, null);
+            return new BuildInfo(version, null, null, false, null);
         }
-        Instant time = Instant.parse(json.get("committedAt").getAsString());
-        // Release validation also checks the project version. Only Git state affects the label.
         var count = json.get("commitsSinceRelease");
-        if (count.isJsonNull() || count.getAsInt() > 0) {
-            if (!count.isJsonNull()) {
-                version.append("-").append(Component.literal(count.getAsString()).withStyle(ChatFormatting.GREEN));
+        return new BuildInfo(version, json.get("commit").getAsString().substring(0, 7),
+                count.isJsonNull() ? null : count.getAsInt(), json.get("dirty").getAsBoolean(),
+                Instant.parse(json.get("committedAt").getAsString()));
+    }
+
+    private Component commitHash() {
+        return Component.literal(hash).withStyle(ChatFormatting.YELLOW);
+    }
+
+    private Component commitCount() {
+        return Component.literal(distance.toString()).withStyle(ChatFormatting.GREEN);
+    }
+
+    Component version() {
+        var version = Component.literal(baseVersion);
+        if (hash != null && (distance == null || distance > 0)) {
+            if (distance != null) {
+                version.append("-").append(commitCount());
             }
-            String hash = json.get("commit").getAsString().substring(0, 7);
-            version.append("-g").append(Component.literal(hash).withStyle(ChatFormatting.YELLOW));
+            version.append("-g").append(commitHash());
         }
-        if (json.get("dirty").getAsBoolean()) {
+        if (dirty) {
             version.append("-").append(Component.literal("dirty").withStyle(ChatFormatting.RED));
         }
-        return new BuildInfo(version, time);
+        return version;
     }
 
     Component label(ZoneId zone) {
-        var label = version.copy().withStyle(ChatFormatting.GRAY);
+        var label = version().copy().withStyle(ChatFormatting.GRAY);
         if (committedAt != null) {
             label.append(" (" + committedAt.atZone(zone).toLocalDate() + ")");
         }
@@ -59,6 +72,20 @@ record BuildInfo(Component version, Instant committedAt) {
     }
 
     Component details(ZoneId zone) {
-        return Component.literal(TIMESTAMP.format(committedAt.atZone(zone))).withStyle(ChatFormatting.BLUE);
+        if (hash == null) {
+            return Component.translatable(KEY + "unavailable",
+                    Component.translatable(KEY + "missing_git").withStyle(ChatFormatting.GRAY))
+                    .withStyle(ChatFormatting.WHITE);
+        }
+        var release = Component.literal(baseVersion).withStyle(ChatFormatting.GOLD);
+        var summary = distance == null ? Component.translatable(KEY + "untagged", commitHash())
+                : distance == 0 ? Component.translatable(KEY + "release", release, commitHash())
+                : Component.translatable(KEY + "development", release, commitCount(), commitHash());
+        summary.withStyle(ChatFormatting.WHITE);
+        if (dirty) {
+            summary.append(Component.translatable(KEY + "dirty").withStyle(ChatFormatting.RED));
+        }
+        return summary.append("\n").append(Component.translatable(KEY + "time",
+                TIMESTAMP.format(committedAt.atZone(zone))).withStyle(ChatFormatting.AQUA));
     }
 }
