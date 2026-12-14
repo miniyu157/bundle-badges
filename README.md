@@ -12,6 +12,8 @@ Bundle Badges 是一个 Fabric 模组，提供以下功能:
 
 各项功能均可在 Mod Menu 中独立控制开启。
 
+---
+
 ## 安装
 
 支持 Minecraft 26.2、26.3 与 26.4。
@@ -35,6 +37,8 @@ Bundle Badges 是一个 Fabric 模组，提供以下功能:
 - **Metal Bundles**: 金属收纳袋同样支持角标、整理、收拢与放回，容量上限与占用提示均按实际容量计算。
 - **Traveler's Backpack**: 可在旅行背包的存储格中收拢与放回。
 - **Inventory Profiles Next**: 收拢与放回物品时，尊重玩家物品栏的槽位锁定。
+
+---
 
 ## 使用指南
 
@@ -60,7 +64,7 @@ Bundle Badges 是一个 Fabric 模组，提供以下功能:
 
 操作方式:
 
-![Hold item + Alt + Right-click: Set/Swap | Empty: Retrieve](docs/image.png)
+![Hold item + Alt + Right-click: Set/Swap | Empty: Retrieve](docs/guide-preview-en_us.png)
 
 - 替换角标时，原角标物品优先放回鼠标，鼠标放不下时放入背包。若两者都放不下，替换会被取消，原角标和物品保持不变。
 - 装有物品的容器、本身带有角标的物品，以及潜影盒、旅行背包等不可放入其他容器的物品 (即使为空) 不能作为角标。
@@ -108,6 +112,18 @@ Bundle Badges 是一个 Fabric 模组，提供以下功能:
 - **物品详情**: 显示附魔书与附魔装备的附魔等级，以及药水和药箭的效果、等级与持续时间。
 - **占用提示**: 为占空间偏高的物品格子标上底色 (琥珀色表示高于普通堆叠物品，红色表示单个即可占满原版收纳袋)，并在选中时显示占用倍数与容量占比 (如 `占用: 每个 x4, 占容量 0.8%`)
 
+---
+
+## 其它
+
+Mod Menu 的模组设置界面右上角会显示详细的版本信息，可供区分构建来源。如正式版版本号、相距提交次数、提交哈希、构建时是否为脏工作区、提交时间等。
+
+示例图片 (图片中版本信息为虚构):
+
+![build-info-preview](./docs/build-info-preview-en_us.png)
+
+---
+
 ## 构建
 
 需要 JDK 25 或更高版本:
@@ -119,6 +135,8 @@ Bundle Badges 是一个 Fabric 模组，提供以下功能:
 各版本的构建产物位于 `build/versions/<版本>/libs/` (`-sources.jar` 为源码包)。例如，运行 `./gradlew :26.2:runClient` 可启动 Minecraft 26.2 客户端。
 
 测试流程见 [docs/TESTING.md](docs/TESTING.md)，宣传图生成见 [宣传图生成指南](tools/showcase/README.md)。
+
+---
 
 ## 许可证
 
