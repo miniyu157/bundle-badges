@@ -66,7 +66,7 @@ record BuildInfo(String baseVersion, String hash, Integer distance, boolean dirt
     Component label(ZoneId zone) {
         var label = version().copy().withStyle(ChatFormatting.GRAY);
         if (committedAt != null) {
-            label.append(" (" + committedAt.atZone(zone).toLocalDate() + ")");
+            label.append(Component.literal(" (" + committedAt.atZone(zone).toLocalDate() + ")").withColor(0x808080));
         }
         return label;
     }

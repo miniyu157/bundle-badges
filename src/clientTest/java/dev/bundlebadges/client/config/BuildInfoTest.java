@@ -33,7 +33,10 @@ public final class BuildInfoTest {
         json.addProperty("dirty", false);
         json.addProperty("commitsSinceRelease", 0);
         var build = BuildInfo.parse(json);
-        check(build.label(ZoneOffset.UTC).getString().equals("5.5.5 (2026-12-13)"), "UTC date");
+        var utcLabel = build.label(ZoneOffset.UTC);
+        check(utcLabel.getString().equals("5.5.5 (2026-12-13)"), "UTC date");
+        check(colorOf(utcLabel, "5.5.5") == 0xAAAAAA, "Gray version");
+        check(colorOf(utcLabel, " (2026-12-13)") == 0x808080, "Dim date and parentheses");
         check(build.label(ZoneId.of("Asia/Shanghai")).getString().equals("5.5.5 (2026-12-14)"), "Local date crosses midnight");
         checkTooltips(time);
         json.addProperty("release", false);
