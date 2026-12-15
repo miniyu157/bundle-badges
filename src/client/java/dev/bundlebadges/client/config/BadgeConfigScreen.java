@@ -118,7 +118,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         Component title = Component.translatable("bundle_badges.config.transfer_details");
         var settings = SpriteIconButton.builder(title, button ->
                         minecraft.gui.setScreen(new TransferConfigScreen(this)), true)
-                .size(20, 20).sprite(BundleBadges.id("settings"), 12, 12).tooltip(title).build();
+                .size(20, 20).sprite(BundleBadges.id("settings"), 15, 15).tooltip(title).build();
         optionsList.addTransferRow(gatherToggle, gatherKeyButton, settings);
 
         Component detailsName = Component.translatable("bundle_badges.config.selected_item_details");
