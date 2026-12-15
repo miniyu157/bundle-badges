@@ -37,7 +37,7 @@
   "bundle_badges.config.selected_item_details": "Better Hover Previews (Client-only)",
   "bundle_badges.config.selected_item_details.description": "Show enchantment names, levels, and potion effects with durations for the selected item in bundle previews.",
   "bundle_badges.config.bundle_weight_hints": "Bundle Weight Hints (Client-only)",
-  "bundle_badges.config.bundle_weight_hints.description": "In bundle previews, amber marks items that take extra space, and red marks items that fill a whole vanilla bundle alone. Selecting one shows its detailed capacity usage.",
+  "bundle_badges.config.bundle_weight_hints.description": "In bundle previews, §6amber§f marks items that take extra space, and §cred§f marks items that fill a whole vanilla bundle alone. Selecting one shows its detailed capacity usage.",
   "bundle_badges.config.reset_defaults": "Restore Defaults",
   "bundle_badges.config.reset_defaults.description": "Keybind defaults must still be reset in the vanilla Key Binds screen.",
   "bundle_badges.error.stale": "Inventory changed. Please try again.",
