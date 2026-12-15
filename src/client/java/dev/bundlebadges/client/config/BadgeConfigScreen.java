@@ -182,15 +182,18 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     }
 
     private static Component modifierKeyLabel() {
-        return Component.translatable("bundle_badges.config.modifier_key", boundKeyName(KeyBindings.EDIT_BADGE));
+        return CommonComponents.optionNameValue(
+                Component.translatable("bundle_badges.config.modifier_key"), boundKeyName(KeyBindings.EDIT_BADGE));
     }
 
     private static Component sortKeyBindingLabel() {
-        return Component.translatable("bundle_badges.config.sort_key_binding", boundKeyName(KeyBindings.SORT_BUNDLE));
+        return CommonComponents.optionNameValue(
+                Component.translatable("bundle_badges.config.sort_key_binding"), boundKeyName(KeyBindings.SORT_BUNDLE));
     }
 
     private static Component gatherKeyBindingLabel() {
-        return Component.translatable("bundle_badges.config.gather_key_binding", boundKeyName(KeyBindings.GATHER_BUNDLE));
+        return CommonComponents.optionNameValue(
+                Component.translatable("bundle_badges.config.gather_key_binding"), boundKeyName(KeyBindings.GATHER_BUNDLE));
     }
 
     private static Component guideMessage() {
