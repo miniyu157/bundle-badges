@@ -52,7 +52,6 @@
   "bundle_badges.error.gather_invalid": "无法在此位置收拢收纳袋",
   "bundle_badges.error.gather_unsupported": "收纳袋收拢仅在生存或冒险模式下可用",
   "bundle_badges.error.gather_nothing": "没有可收拢的物品",
-  "bundle_badges.error.gather_full": "收纳袋已满",
   "bundle_badges.message.gather_partial": "收纳袋已满，部分物品未收拢",
   "bundle_badges.error.dump_invalid": "无法在此位置将袋内物品放回容器",
   "bundle_badges.error.dump_unsupported": "收纳袋放回仅在生存或冒险模式下可用",

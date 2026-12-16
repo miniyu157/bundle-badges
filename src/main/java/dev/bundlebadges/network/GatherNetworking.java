@@ -98,7 +98,8 @@ public final class GatherNetworking {
             return Reply.rejected("bundle_badges.error.gather_nothing");
         }
         if (plan.outcome() == BundleGathering.Outcome.BUNDLE_FULL) {
-            return Reply.rejected("bundle_badges.error.gather_full");
+            playBundleSound(player, SoundEvents.BUNDLE_INSERT_FAIL);
+            return Reply.rejected("");
         }
         int added = BundleStacks.totalCount(plan.contents()) - BundleStacks.totalCount(current);
         if (added <= 0 || added != totalCount(before) - totalCount(plan.remaining())) {
@@ -173,9 +174,13 @@ public final class GatherNetworking {
         }
         holder.replace().accept(result);
         SlotRequests.broadcastChanges(player);
+        playBundleSound(player, sound);
+        return new Reply(message, true);
+    }
+
+    private static void playBundleSound(ServerPlayer player, SoundEvent sound) {
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound,
                 player.getSoundSource(), 0.8F, 0.8F + player.getRandom().nextFloat() * 0.4F);
-        return new Reply(message, true);
     }
 
     private static int totalCount(List<ItemStack> stacks) {

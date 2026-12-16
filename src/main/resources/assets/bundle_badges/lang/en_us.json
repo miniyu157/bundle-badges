@@ -52,7 +52,6 @@
   "bundle_badges.error.gather_invalid": "Cannot gather into the bundle here.",
   "bundle_badges.error.gather_unsupported": "Bundle gathering is only available in Survival or Adventure mode.",
   "bundle_badges.error.gather_nothing": "No matching items to gather.",
-  "bundle_badges.error.gather_full": "The bundle is full.",
   "bundle_badges.message.gather_partial": "The bundle is full; some items were not gathered.",
   "bundle_badges.error.dump_invalid": "Cannot deposit items from this bundle here.",
   "bundle_badges.error.dump_unsupported": "Depositing from bundles is only available in Survival or Adventure mode.",
