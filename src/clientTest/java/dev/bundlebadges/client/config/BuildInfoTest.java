@@ -38,7 +38,8 @@ public final class BuildInfoTest {
         check(colorOf(utcLabel, "5.5.5") == 0xAAAAAA, "Gray version");
         check(colorOf(utcLabel, " (2026-12-13)") == 0x808080, "Dim date and parentheses");
         check(build.label(ZoneId.of("Asia/Shanghai")).getString().equals("5.5.5 (2026-12-14)"), "Local date crosses midnight");
-        checkTooltips(time);
+        check(build.hash().equals(hash), "Full commit hash");
+        checkTooltips(time, hash);
         json.addProperty("release", false);
         check(BuildInfo.parse(json).version().getString().equals("5.5.5"), "Exact tag despite project version mismatch");
         json.addProperty("dirty", true);
@@ -66,35 +67,38 @@ public final class BuildInfoTest {
         }
     }
 
-    private static void checkTooltips(Instant time) throws IOException {
+    private static void checkTooltips(Instant time, String hash) throws IOException {
         Language original = Language.getInstance();
         var zone = ZoneId.of("Asia/Shanghai");
         var missing = BuildInfo.parse(JsonParser.parseString("{\"version\":\"dev\"}").getAsJsonObject());
         try {
             Language.inject(language("zh_cn"));
-            String timestamp = "\n提交时间: 2026-12-14 06:08:17";
+            String metadata = "\n提交哈希: " + hash + "\n提交时间: 2026-12-14 06:08:17 (UTC+08:00)";
             for (boolean dirty : new boolean[]{false, true}) {
-                String suffix = (dirty ? "，已在本地修改" : "") + timestamp;
-                var release = new BuildInfo("5.5.5", "abcdef0", 0, dirty, time);
-                check(release.details(zone).getString().equals("正式版 5.5.5，提交哈希 abcdef0" + suffix), "Release tooltip");
-                var dev = new BuildInfo("5.5.5", "abcdef0", 8, dirty, time).details(zone);
-                check(dev.getString().equals("基于正式版 5.5.5 之后的第 8 个提交，提交哈希 abcdef0" + suffix), "Development tooltip");
+                String suffix = (dirty ? " (已在本地修改)" : "") + metadata;
+                var release = new BuildInfo("5.5.5", hash, 0, dirty, time);
+                check(release.details(zone).getString().equals("正式版 5.5.5" + suffix), "Release tooltip");
+                var dev = new BuildInfo("5.5.5", hash, 8, dirty, time).details(zone);
+                check(dev.getString().equals("基于正式版 5.5.5 之后的第 8 个提交" + suffix), "Development tooltip");
                 check(colorOf(dev, "5.5.5") == 0xFFAA00, "Gold release");
                 check(colorOf(dev, "8") == 0x55FF55, "Green distance");
-                check(colorOf(dev, "abcdef0") == 0xFFFF55, "Yellow commit");
-                check(colorOf(dev, "2026-12-14 06:08:17") == 0x55FFFF, "Aqua time");
+                check(colorOf(dev, "提交哈希: ") == 0xFFFF55, "Yellow hash label");
+                check(colorOf(dev, "abcdef0") == 0xFFFF55, "Yellow short hash in tooltip");
+                check(colorOf(dev, hash.substring(7)) == 0xB2B23B, "Dim yellow hash suffix");
+                check(colorOf(dev, "2026-12-14 06:08:17 (UTC+08:00)") == 0x55FFFF, "Aqua time");
                 if (dirty) {
-                    check(colorOf(dev, "，已在本地修改") == 0xFF5555, "Red local changes");
+                    check(colorOf(dev, " (已在本地修改)") == 0xFF5555, "Red local changes");
                 }
-                var untagged = new BuildInfo("dev", "abcdef0", null, dirty, time);
-                check(untagged.details(zone).getString().equals("开发版，提交哈希 abcdef0" + suffix), "Untagged tooltip");
+                var untagged = new BuildInfo("dev", hash, null, dirty, time);
+                check(untagged.details(zone).getString().equals("开发版" + suffix), "Untagged tooltip");
             }
             check(missing.details(zone).getString().equals("开发版，无法获取 Git 提交信息"), "No timestamp without Git");
             check(colorOf(missing.details(zone), "无法获取 Git 提交信息") == 0xAAAAAA, "Gray fallback");
             Language.inject(language("en_us"));
-            var dev = new BuildInfo("5.5.5", "abcdef0", 1, true, time);
+            var dev = new BuildInfo("5.5.5", hash, 2, true, time);
             check(dev.details(zone).getString().equals(
-                    "Release 5.5.5 + 1, commit abcdef0, modified locally\nCommit time: 2026-12-14 06:08:17"), "English tooltip");
+                    "Release 5.5.5 + 2 commits (modified locally)\nCommit hash: " + hash
+                            + "\nCommit time: 2026-12-14 06:08:17 (UTC+08:00)"), "English tooltip");
             check(missing.details(zone).getString().equals("Development build, Git commit information unavailable"),
                     "English fallback");
         } finally {

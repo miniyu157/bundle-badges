@@ -14,9 +14,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 record BuildInfo(String baseVersion, String hash, Integer distance, boolean dirty, Instant committedAt) {
+    private static final int SHORT_HASH_LENGTH = 7;
+    private static final int DIM_YELLOW = 0xB2B23B;
     private static final String KEY = "bundle_badges.config.build.";
     private static final DateTimeFormatter TIMESTAMP =
-            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT);
+            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss ('UTC'xxx)", Locale.ROOT);
 
     static BuildInfo load() {
         try (var stream = BuildInfo.class.getResourceAsStream("/META-INF/bundle_badges/build-info.json")) {
@@ -36,13 +38,13 @@ record BuildInfo(String baseVersion, String hash, Integer distance, boolean dirt
             return new BuildInfo(version, null, null, false, null);
         }
         var count = json.get("commitsSinceRelease");
-        return new BuildInfo(version, json.get("commit").getAsString().substring(0, 7),
+        return new BuildInfo(version, json.get("commit").getAsString(),
                 count.isJsonNull() ? null : count.getAsInt(), json.get("dirty").getAsBoolean(),
                 Instant.parse(json.get("committedAt").getAsString()));
     }
 
-    private Component commitHash() {
-        return Component.literal(hash).withStyle(ChatFormatting.YELLOW);
+    private Component shortHash() {
+        return Component.literal(hash.substring(0, SHORT_HASH_LENGTH)).withStyle(ChatFormatting.YELLOW);
     }
 
     private Component commitCount() {
@@ -55,7 +57,7 @@ record BuildInfo(String baseVersion, String hash, Integer distance, boolean dirt
             if (distance != null) {
                 version.append("-").append(commitCount());
             }
-            version.append("-g").append(commitHash());
+            version.append("-g").append(shortHash());
         }
         if (dirty) {
             version.append("-").append(Component.literal("dirty").withStyle(ChatFormatting.RED));
@@ -78,14 +80,18 @@ record BuildInfo(String baseVersion, String hash, Integer distance, boolean dirt
                     .withStyle(ChatFormatting.WHITE);
         }
         var release = Component.literal(baseVersion).withStyle(ChatFormatting.GOLD);
-        var summary = distance == null ? Component.translatable(KEY + "untagged", commitHash())
-                : distance == 0 ? Component.translatable(KEY + "release", release, commitHash())
-                : Component.translatable(KEY + "development", release, commitCount(), commitHash());
+        var summary = distance == null ? Component.translatable(KEY + "untagged")
+                : distance == 0 ? Component.translatable(KEY + "release", release)
+                : Component.translatable(KEY + "development", release, commitCount());
         summary.withStyle(ChatFormatting.WHITE);
         if (dirty) {
             summary.append(Component.translatable(KEY + "dirty").withStyle(ChatFormatting.RED));
         }
-        return summary.append("\n").append(Component.translatable(KEY + "time",
-                TIMESTAMP.format(committedAt.atZone(zone))).withStyle(ChatFormatting.AQUA));
+        var fullHash = shortHash().copy()
+                .append(Component.literal(hash.substring(SHORT_HASH_LENGTH)).withColor(DIM_YELLOW));
+        return summary.append("\n")
+                .append(Component.translatable(KEY + "hash", fullHash).withStyle(ChatFormatting.YELLOW))
+                .append("\n").append(Component.translatable(KEY + "time",
+                        TIMESTAMP.format(committedAt.atZone(zone))).withStyle(ChatFormatting.AQUA));
     }
 }

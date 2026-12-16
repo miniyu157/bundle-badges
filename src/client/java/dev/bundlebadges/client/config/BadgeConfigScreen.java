@@ -25,11 +25,13 @@ import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 
 public final class BadgeConfigScreen extends OptionsSubScreen {
     private static final Identifier MOD_ICON = BundleBadges.id("icon.png");
     private static final BuildInfo BUILD = BuildInfo.load();
     private StringWidget versionLabel;
+    private List<FormattedCharSequence> versionTooltip;
 
     private TallOptionsList optionsList;
     private CycleButton<Boolean> badgeToggle;
@@ -53,7 +55,23 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         ZoneId zone = ZoneId.systemDefault();
         var label = BUILD.label(zone);
         versionLabel = addRenderableWidget(new StringWidget(label, font));
-        versionLabel.setTooltip(Tooltip.create(BUILD.details(zone)));
+        // Keep explicit line breaks without wrapping the full commit hash at Tooltip's width limit.
+        versionTooltip = font.split(BUILD.details(zone), Integer.MAX_VALUE);
+    }
+
+    @Override
+    //? if >=26.4 {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    //? } else {
+    /*public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    *///? }
+        if (versionLabel.isHovered()) {
+            graphics.setTooltipForNextFrame(font, versionTooltip, mouseX, mouseY);
+        }
     }
 
     @Override
