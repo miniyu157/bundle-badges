@@ -1,0 +1,36 @@
+name: Sync Modrinth Description
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/modrinth.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modrinth-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Update Modrinth project body
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update Modrinth project description
+        env:
+          MODRINTH_PAT: ${{ secrets.MODRINTH_PAT }}
+        run: |
+          test -n "$MODRINTH_PAT" || { echo "Missing MODRINTH_PAT secret" >&2; exit 1; }
+          project_id=$(sed -n 's/^modrinth_project_id=//p' gradle.properties | tr -d '[:space:]')
+          test -n "$project_id" || { echo "Missing modrinth_project_id in gradle.properties" >&2; exit 1; }
+          test -s docs/modrinth.md || { echo "Missing or empty docs/modrinth.md" >&2; exit 1; }
+          jq -Rs '{body: .}' docs/modrinth.md | curl -sfS -X PATCH \
+            "https://api.modrinth.com/v2/project/${project_id}" \
+            -H "Authorization: ${MODRINTH_PAT}" \
+            -H "Content-Type: application/json" \
+            -H "User-Agent: miniyu157/bundle-badges (github-actions)" \
+            --data-binary @-
