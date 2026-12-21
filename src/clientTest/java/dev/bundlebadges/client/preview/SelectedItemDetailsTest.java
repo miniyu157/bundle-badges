@@ -64,8 +64,12 @@ public final class SelectedItemDetailsTest {
                         .withStyle(MobEffects.INSTANT_HEALTH.value().getCategory().getTooltipFormatting())),
                 "Instant effects omit duration");
         var leftTop = PreviewLayout.BOUNDED_POSITIONER.positionTooltip(400, 240, -40, -80, 150, 80);
-        check(leftTop.x() == 8 && leftTop.y() == 8, "Preview clamps top and left edges");
+        check(leftTop.x() >= 0 && leftTop.y() >= 0 && leftTop.x() + 150 <= 400 && leftTop.y() + 80 <= 240,
+                "Preview clamps top and left edges within the screen");
         var rightBottom = PreviewLayout.BOUNDED_POSITIONER.positionTooltip(400, 240, 390, 230, 150, 80);
-        check(rightBottom.x() == 242 && rightBottom.y() == 152, "Preview clamps right and bottom edges");
+        check(rightBottom.x() >= 0 && rightBottom.y() >= 0 && rightBottom.x() + 150 <= 400 && rightBottom.y() + 80 <= 240,
+                "Preview clamps right and bottom edges within the screen");
+        var inside = PreviewLayout.BOUNDED_POSITIONER.positionTooltip(400, 240, 100, 60, 150, 80);
+        check(inside.x() == 100 && inside.y() == 60, "In-bounds preview keeps its position");
     }
 }

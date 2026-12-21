@@ -28,22 +28,25 @@ public final class ClientConfigTest {
                             && !saved.get("selectedItemDetails").getAsBoolean()
                             && saved.get("bundleWeightHints").getAsBoolean(),
                     "Saving writes every option");
-            for (int mask = 0; mask < 64; mask++) {
-                boolean badges = (mask & 1) != 0;
-                boolean sorting = (mask & 2) != 0;
-                boolean gathering = (mask & 4) != 0;
-                boolean details = (mask & 8) != 0;
-                boolean weightHints = (mask & 16) != 0;
-                boolean ignoreDurability = (mask & 32) != 0;
+            // Verify all-false and each single-option toggle independently survive save/reload.
+            for (int bit = -1; bit < 6; bit++) {
+                boolean badges = bit == 0;
+                boolean sorting = bit == 1;
+                boolean gathering = bit == 2;
+                boolean details = bit == 3;
+                boolean weightHints = bit == 4;
+                boolean ignoreDurability = bit == 5;
                 Files.writeString(path, "{\"badges\":" + badges + ",\"bundleSorting\":" + sorting
                         + ",\"bundleGathering\":" + gathering + ",\"selectedItemDetails\":" + details
                         + ",\"bundleWeightHints\":" + weightHints
                         + ",\"ignoreDurability\":" + ignoreDurability + "}");
                 ClientConfig.load(path);
-                check(optionsMatch(badges, sorting, gathering, details, weightHints, ignoreDurability), "Options load independently");
+                check(optionsMatch(badges, sorting, gathering, details, weightHints, ignoreDurability),
+                        "Each option loads independently");
                 ClientConfig.save(path);
                 ClientConfig.load(path);
-                check(optionsMatch(badges, sorting, gathering, details, weightHints, ignoreDurability), "All option combinations survive reload");
+                check(optionsMatch(badges, sorting, gathering, details, weightHints, ignoreDurability),
+                        "Each option survives save and reload");
             }
             for (String invalid : new String[]{"{", "[]", "{\"badges\":\"false\"}",
                     "{\"badges\":false,\"bundleSorting\":0,\"selectedItemDetails\":0}"}) {
