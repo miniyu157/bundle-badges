@@ -40,8 +40,6 @@ public final class BundleGatheringTest {
         largerCapacityAndSplitting();
         nestedAndUnstackableWeights();
         noMatches();
-        inventoryScope();
-        lockMask();
         requestCodec();
     }
 
@@ -180,27 +178,6 @@ public final class BundleGatheringTest {
         check(empty.outcome() == BundleGathering.Outcome.NOTHING_MATCHED, "An empty bundle matches nothing");
         var none = plan(contents(new ItemStack(Items.STONE)), Fraction.ONE, List.of());
         check(none.outcome() == BundleGathering.Outcome.NOTHING_MATCHED, "No sources match nothing");
-    }
-
-    private static void inventoryScope() {
-        check(GatherScope.firstInventorySource(0).orElse(-1) == 0
-                        && GatherScope.firstInventorySource(8).orElse(-1) == 0,
-                "An anchor in the hotbar draws from the hotbar and main inventory");
-        check(GatherScope.firstInventorySource(9).orElse(-1) == 9
-                        && GatherScope.firstInventorySource(35).orElse(-1) == 9,
-                "An anchor in the main inventory leaves the hotbar alone");
-        check(GatherScope.firstInventorySource(36).isEmpty() && GatherScope.firstInventorySource(40).isEmpty(),
-                "Equipment and offhand slots are unsupported");
-    }
-
-    private static void lockMask() {
-        long mask = GatherScope.lockMask(List.of(0, 9, 35, 63, -1, 64));
-        check(GatherScope.isLocked(mask, 0) && GatherScope.isLocked(mask, 9) && GatherScope.isLocked(mask, 35)
-                        && GatherScope.isLocked(mask, 63),
-                "Locked inventory indices are marked");
-        check(!GatherScope.isLocked(mask, 1) && !GatherScope.isLocked(mask, 34), "Unlocked indices are not marked");
-        check(mask == (1L | 1L << 9 | 1L << 35 | 1L << 63), "Indices outside the mask are ignored");
-        check(!GatherScope.isLocked(-1L, -1) && !GatherScope.isLocked(-1L, 64), "Indices outside the mask are unlocked");
     }
 
     private static void requestCodec() {

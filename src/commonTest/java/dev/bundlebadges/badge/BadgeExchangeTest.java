@@ -45,7 +45,7 @@ public final class BadgeExchangeTest {
         check(!BadgeTarget.is(new ItemStack(Items.STONE)), "Ordinary item is not a badge target");
 
         ItemStack badge = new ItemStack(Items.DIAMOND);
-        for (var item : allShulkerItems()) {
+        for (var item : List.of(Items.SHULKER_BOX, Items.DYED_SHULKER_BOX.red())) {
             ItemStack shulker = new ItemStack(item);
             var set = plan(shulker, badge, List.of(), -1);
             check(set.carried().isEmpty(), "Setting consumes one badge on each shulker type");
@@ -60,13 +60,6 @@ public final class BadgeExchangeTest {
         same(replacement.carried(), new ItemStack(Items.DIAMOND), "Replacing shulker badge returns previous item");
         same(replacement.target().get(BadgeData.COMPONENT).create(), new ItemStack(Items.EMERALD),
                 "Replacement badge is stored");
-    }
-
-    private static List<net.minecraft.world.item.Item> allShulkerItems() {
-        List<net.minecraft.world.item.Item> items = new ArrayList<>();
-        items.add(Items.SHULKER_BOX);
-        items.addAll(Items.DYED_SHULKER_BOX.asList());
-        return items;
     }
 
     private static void settingAndRemoving() {

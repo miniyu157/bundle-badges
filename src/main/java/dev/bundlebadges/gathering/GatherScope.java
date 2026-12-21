@@ -57,7 +57,7 @@ public final class GatherScope {
     }
 
     public static boolean supports(AbstractContainerMenu menu, Slot anchor, Player player) {
-        return scope(menu, anchor, player).isPresent();
+        return scope(menu, anchor, player.getInventory()).isPresent();
     }
 
     /**
@@ -66,7 +66,12 @@ public final class GatherScope {
      * not. Empty when gathering is not supported for the anchor.
      */
     public static Optional<List<Slot>> sources(AbstractContainerMenu menu, Slot anchor, Player player, long lockMask) {
-        return accessibleSlots(menu, anchor, player, lockMask).map(slots -> {
+        return sources(menu, anchor, player.getInventory(), slot -> slot.mayPickup(player), lockMask);
+    }
+
+    static Optional<List<Slot>> sources(AbstractContainerMenu menu, Slot anchor, Container playerInventory,
+                                        Predicate<Slot> canPickup, long lockMask) {
+        return accessibleSlots(menu, anchor, playerInventory, canPickup, lockMask).map(slots -> {
             List<Slot> partial = new ArrayList<>();
             List<Slot> full = new ArrayList<>();
             for (Slot slot : slots) {
@@ -86,22 +91,28 @@ public final class GatherScope {
     /** Slots in menu order, including empty slots. Placement rules depend on the item being dumped. */
     public static Optional<List<Slot>> destinations(AbstractContainerMenu menu, Slot anchor, Player player,
                                                      long lockMask, Slot bundleSlot) {
-        return accessibleSlots(menu, anchor, player, lockMask).map(slots -> slots.stream()
+        return destinations(menu, anchor, player.getInventory(), slot -> slot.mayPickup(player), lockMask, bundleSlot);
+    }
+
+    static Optional<List<Slot>> destinations(AbstractContainerMenu menu, Slot anchor, Container playerInventory,
+                                             Predicate<Slot> canPickup, long lockMask, Slot bundleSlot) {
+        return accessibleSlots(menu, anchor, playerInventory, canPickup, lockMask).map(slots -> slots.stream()
                 .filter(slot -> bundleSlot == null || slot.container != bundleSlot.container
                         || slot.getContainerSlot() != bundleSlot.getContainerSlot())
                 .toList());
     }
 
-    private static Optional<List<Slot>> accessibleSlots(AbstractContainerMenu menu, Slot anchor, Player player,
+    private static Optional<List<Slot>> accessibleSlots(AbstractContainerMenu menu, Slot anchor,
+                                                        Container playerInventory, Predicate<Slot> canPickup,
                                                         long lockMask) {
-        Optional<Predicate<Slot>> scope = scope(menu, anchor, player);
+        Optional<Predicate<Slot>> scope = scope(menu, anchor, playerInventory);
         if (scope.isEmpty()) {
             return Optional.empty();
         }
         List<Slot> slots = new ArrayList<>();
         for (Slot slot : menu.slots) {
-            if (!scope.get().test(slot) || !slot.isActive() || slot.isFake() || !slot.mayPickup(player)
-                    || slot.container == player.getInventory() && isLocked(lockMask, slot.getContainerSlot())) {
+            if (!scope.get().test(slot) || !slot.isActive() || slot.isFake() || !canPickup.test(slot)
+                    || slot.container == playerInventory && isLocked(lockMask, slot.getContainerSlot())) {
                 continue;
             }
             slots.add(slot);
@@ -109,9 +120,9 @@ public final class GatherScope {
         return Optional.of(slots);
     }
 
-    private static Optional<Predicate<Slot>> scope(AbstractContainerMenu menu, Slot anchor, Player player) {
+    private static Optional<Predicate<Slot>> scope(AbstractContainerMenu menu, Slot anchor, Container playerInventory) {
         Container container = anchor.container;
-        if (container == player.getInventory()) {
+        if (container == playerInventory) {
             OptionalInt first = firstInventorySource(anchor.getContainerSlot());
             if (first.isEmpty()) {
                 return Optional.empty();

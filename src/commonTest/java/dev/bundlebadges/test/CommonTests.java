@@ -4,6 +4,7 @@ import dev.bundlebadges.badge.BadgeExchangeTest;
 import dev.bundlebadges.badge.ShulkerBadgeTest;
 import dev.bundlebadges.gathering.BundleDumpingTest;
 import dev.bundlebadges.gathering.BundleGatheringTest;
+import dev.bundlebadges.gathering.GatherScopeTest;
 import dev.bundlebadges.sorting.BundleSortingTest;
 
 public final class CommonTests {
@@ -17,5 +18,6 @@ public final class CommonTests {
         TestSupport.runSuite("Bundle sorting", BundleSortingTest::run);
         TestSupport.runSuite("Bundle gathering", BundleGatheringTest::run);
         TestSupport.runSuite("Bundle dumping", BundleDumpingTest::run);
+        TestSupport.runSuite("Gather scope", GatherScopeTest::run);
     }
 }

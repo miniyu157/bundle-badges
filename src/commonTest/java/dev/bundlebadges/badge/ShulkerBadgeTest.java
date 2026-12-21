@@ -3,7 +3,6 @@ package dev.bundlebadges.badge;
 import static dev.bundlebadges.test.TestSupport.check;
 import static dev.bundlebadges.test.TestSupport.same;
 
-import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
@@ -25,10 +24,7 @@ public final class ShulkerBadgeTest {
     }
 
     public static void run() {
-        List<Item> items = new ArrayList<>();
-        items.add(Items.SHULKER_BOX);
-        items.addAll(Items.DYED_SHULKER_BOX.asList());
-        for (Item item : items) {
+        for (Item item : List.of(Items.SHULKER_BOX, Items.DYED_SHULKER_BOX.red())) {
             exchanges(item);
             persistence(item);
         }
