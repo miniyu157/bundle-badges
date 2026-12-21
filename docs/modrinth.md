@@ -2,6 +2,11 @@ Think of a badge as a tiny item frame on your bundle or shulker box. Put a picka
 
 ![Chest inventory showing item badges on vanilla bundles, Metal Bundles, and shulker boxes, with the selected tipped arrow's effects visible in the bundle preview.](https://cdn.modrinth.com/data/cached_images/d89aa1b0837e0f957b7d1f1865f24d7e52b12f14.png)
 
+<p align="center">
+  <a href="https://github.com/miniyu157/bundle-badges/commits/main"><img alt="GitHub last commit" src="https://img.shields.io/github/last-commit/miniyu157/bundle-badges?style=flat-square&logo=github"></a>
+  <a href="https://github.com/miniyu157/bundle-badges/blob/main/LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/miniyu157/bundle-badges?style=flat-square&color=ff69b4"></a>
+</p>
+
 ## ₊˚⊹ Features
 
 - **Item Badges** (`Left Alt + Right-click`): Attach retrievable item badges to bundles and shulker boxes to tell them apart at a glance.
