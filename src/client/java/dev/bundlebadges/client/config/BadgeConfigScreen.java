@@ -27,7 +27,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
-public final class BadgeConfigScreen extends OptionsSubScreen {
+public final class BadgeConfigScreen extends ConfigScreen {
     private static final Identifier MOD_ICON = BundleBadges.id("icon.png");
     private static final BuildInfo BUILD = BuildInfo.load();
     private StringWidget versionLabel;
@@ -46,7 +46,7 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
     private GuideWidget guideWidget;
 
     public BadgeConfigScreen(Screen parent) {
-        super(parent, Minecraft.getInstance().options, Component.translatable("bundle_badges.config.title"));
+        super(parent, Component.translatable("bundle_badges.config.title"));
     }
 
     @Override
@@ -192,11 +192,6 @@ public final class BadgeConfigScreen extends OptionsSubScreen {
         if (guideWidget != null) {
             guideWidget.setMessage(guideMessage());
         }
-    }
-
-    @Override
-    public void onClose() {
-        minecraft.gui.setScreen(lastScreen);
     }
 
     private static Component modifierKeyLabel() {

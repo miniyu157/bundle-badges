@@ -1,21 +1,19 @@
 package dev.bundlebadges.client.config;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
-final class TransferConfigScreen extends OptionsSubScreen {
+final class TransferConfigScreen extends ConfigScreen {
     private CycleButton<Boolean> durability;
     private Button reset;
 
     TransferConfigScreen(Screen parent) {
-        super(parent, Minecraft.getInstance().options, Component.translatable("bundle_badges.config.transfer_details"));
+        super(parent, Component.translatable("bundle_badges.config.transfer_details"));
     }
 
     @Override
@@ -43,10 +41,5 @@ final class TransferConfigScreen extends OptionsSubScreen {
     private void setIgnoreDurability(boolean enabled) {
         ClientConfig.setIgnoreDurability(enabled);
         reset.active = !enabled;
-    }
-
-    @Override
-    public void onClose() {
-        minecraft.gui.setScreen(lastScreen);
     }
 }
