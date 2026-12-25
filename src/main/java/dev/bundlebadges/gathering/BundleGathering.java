@@ -8,10 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
 import org.apache.commons.lang3.math.Fraction;
 
 public final class BundleGathering {
@@ -27,7 +29,102 @@ public final class BundleGathering {
     public record Plan(Outcome outcome, BundleContents contents, List<ItemStack> remaining) {
     }
 
+    /** The updated storage slots, and what remains of each source stack in the order they were given. */
+    public record SlotsPlan(Outcome outcome, List<ItemStack> slots, List<ItemStack> remaining) {
+    }
+
+    /** The new container contents, and what remains of each source stack in the order they were given. */
+    public record ContainerPlan(Outcome outcome, ItemContainerContents contents, List<ItemStack> remaining) {
+    }
+
     private BundleGathering() {
+    }
+
+    /**
+     * Moves items matching an entry of {@code currentSlots} out of {@code sources}, taken in the given order,
+     * topping up identical stacks before filling empty slots up to {@code maxSlotStackSize}. Existing items keep
+     * their slot positions.
+     */
+    public static Optional<SlotsPlan> planSlots(List<ItemStack> currentSlots, int maxSlotStackSize,
+                                                Predicate<ItemStack> mayPlace, List<ItemStack> sources,
+                                                boolean ignoreDurability) {
+        if (currentSlots == null || currentSlots.isEmpty() || maxSlotStackSize <= 0) {
+            return Optional.empty();
+        }
+        List<ItemStack> slots = new ArrayList<>(currentSlots.stream().map(ItemStack::copy).toList());
+        Set<StackKey> matches = new HashSet<>();
+        for (ItemStack stack : slots) {
+            if (!stack.isEmpty()) {
+                matches.add(StackKey.of(stack).forTransfer(ignoreDurability));
+            }
+        }
+        List<ItemStack> remaining = new ArrayList<>(sources.size());
+        boolean matched = false;
+        boolean leftBehind = false;
+        int moved = 0;
+        for (ItemStack source : sources) {
+            ItemStack rest = source.copy();
+            remaining.add(rest);
+            if (rest.isEmpty() || !mayPlace.test(rest)) {
+                continue;
+            }
+            if (!matches.contains(StackKey.of(rest).forTransfer(ignoreDurability))) {
+                continue;
+            }
+            matched = true;
+            int limit = Math.min(rest.getMaxStackSize(), maxSlotStackSize);
+            for (int index = 0; index < slots.size() && !rest.isEmpty(); index++) {
+                ItemStack existing = slots.get(index);
+                if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, rest)) {
+                    int space = limit - existing.getCount();
+                    int fit = Math.min(rest.getCount(), space);
+                    if (fit > 0) {
+                        existing.grow(fit);
+                        rest.shrink(fit);
+                        moved += fit;
+                    }
+                }
+            }
+            for (int index = 0; index < slots.size() && !rest.isEmpty(); index++) {
+                if (slots.get(index).isEmpty()) {
+                    int fit = Math.min(rest.getCount(), limit);
+                    if (fit > 0) {
+                        slots.set(index, rest.copyWithCount(fit));
+                        rest.shrink(fit);
+                        moved += fit;
+                    }
+                }
+            }
+            leftBehind |= !rest.isEmpty();
+        }
+        if (moved == 0) {
+            Outcome outcome = matched ? Outcome.BUNDLE_FULL : Outcome.NOTHING_MATCHED;
+            return Optional.of(new SlotsPlan(outcome, List.copyOf(slots), List.copyOf(remaining)));
+        }
+        Outcome outcome = leftBehind ? Outcome.FILLED : Outcome.GATHERED;
+        return Optional.of(new SlotsPlan(outcome, List.copyOf(slots), List.copyOf(remaining)));
+    }
+
+    /**
+     * Moves items matching an entry of {@code current} into a container of {@code capacity} slots, respecting
+     * {@code mayPlace}. Returns empty when {@code current} exceeds {@code capacity} or holds invalid stack counts.
+     */
+    public static Optional<ContainerPlan> planContainer(ItemContainerContents current, int capacity,
+                                                        Predicate<ItemStack> mayPlace, List<ItemStack> sources,
+                                                        boolean ignoreDurability) {
+        var read = ContainerSlots.read(current, capacity);
+        if (read.isEmpty()) {
+            return Optional.empty();
+        }
+        var planned = planSlots(read.get(), Integer.MAX_VALUE, mayPlace, sources, ignoreDurability);
+        if (planned.isEmpty()) {
+            return Optional.empty();
+        }
+        SlotsPlan plan = planned.get();
+        ItemContainerContents result = plan.outcome() == Outcome.NOTHING_MATCHED || plan.outcome() == Outcome.BUNDLE_FULL
+                ? current
+                : ItemContainerContents.fromItems(plan.slots());
+        return Optional.of(new ContainerPlan(plan.outcome(), result, plan.remaining()));
     }
 
     /**

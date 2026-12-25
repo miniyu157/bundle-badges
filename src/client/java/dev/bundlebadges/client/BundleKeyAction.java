@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -22,8 +23,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /** A rebindable key that asks the server to modify the bundle on or under the cursor. */
 final class BundleKeyAction {
-    /** The screen a key press acts in, and the request it sends there. */
-    record Target(Screen screen, IntFunction<CustomPacketPayload> request) {
+    /** The screen a key press acts in, the request it sends there, and an optional callback with the reply message. */
+    record Target(Screen screen, IntFunction<CustomPacketPayload> request, Consumer<String> onComplete) {
+        Target(Screen screen, IntFunction<CustomPacketPayload> request) {
+            this(screen, request, null);
+        }
     }
 
     private final KeyMapping key;
@@ -31,6 +35,7 @@ final class BundleKeyAction {
     private final BiFunction<Minecraft, Boolean, Target> targets;
     private final Set<Integer> consumedMouseButtons = new HashSet<>();
     private final PendingRequest pending = new PendingRequest();
+    private Consumer<String> pendingComplete;
     // Repeats and the release of a key press that triggered the action are consumed along with the press.
     private InputConstants.Key latchedKey;
     private Screen latchedScreen;
@@ -65,11 +70,21 @@ final class BundleKeyAction {
     *///? }
 
     void complete(int requestId, String message) {
-        pending.complete(requestId, message);
+        if (!pending.complete(requestId, message)) {
+            return;
+        }
+        Consumer<String> onComplete = pendingComplete;
+        pendingComplete = null;
+        if (onComplete != null) {
+            onComplete.accept(message);
+        }
     }
 
     void tick(Minecraft client) {
         pending.tick(client);
+        if (!pending.isPending()) {
+            pendingComplete = null;
+        }
         if (client.getConnection() == null) {
             consumedMouseButtons.clear();
         }
@@ -154,6 +169,7 @@ final class BundleKeyAction {
         if (pending.isPending()) {
             return;
         }
+        pendingComplete = target.onComplete();
         ClientPlayNetworking.send(target.request().apply(pending.start(target.screen())));
     }
 

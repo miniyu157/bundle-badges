@@ -6,6 +6,7 @@ import static dev.bundlebadges.test.TestSupport.same;
 import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.network.BundleGatherRequest;
 import dev.bundlebadges.network.CarriedBundleGatherRequest;
+import dev.bundlebadges.network.StorageTransferRequest;
 import io.netty.buffer.Unpooled;
 import java.util.Arrays;
 import java.util.List;
@@ -22,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.SuspiciousStewEffects;
 import org.apache.commons.lang3.math.Fraction;
 
@@ -40,6 +42,7 @@ public final class BundleGatheringTest {
         largerCapacityAndSplitting();
         nestedAndUnstackableWeights();
         noMatches();
+        containerAndSlotGathering();
         requestCodec();
     }
 
@@ -180,6 +183,76 @@ public final class BundleGatheringTest {
         check(none.outcome() == BundleGathering.Outcome.NOTHING_MATCHED, "No sources match nothing");
     }
 
+    private static void containerAndSlotGathering() {
+        ItemStack fresh = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack worn = fresh.copy();
+        worn.set(DataComponents.DAMAGE, 12);
+        ItemStack stewA = new ItemStack(Items.SUSPICIOUS_STEW);
+        stewA.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, new SuspiciousStewEffects(List.of(
+                new SuspiciousStewEffects.Entry(MobEffects.POISON, 100))));
+        ItemStack stewB = new ItemStack(Items.SUSPICIOUS_STEW);
+        stewB.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, new SuspiciousStewEffects(List.of(
+                new SuspiciousStewEffects.Entry(MobEffects.NIGHT_VISION, 200))));
+        ItemContainerContents current = ItemContainerContents.fromItems(List.of(
+                ItemStack.EMPTY,
+                new ItemStack(Items.STONE, 60),
+                ItemStack.EMPTY,
+                fresh,
+                stewA));
+        List<ItemStack> sources = List.of(
+                new ItemStack(Items.STONE, 10),
+                worn,
+                stewB,
+                new ItemStack(Items.SHULKER_BOX),
+                new ItemStack(Items.DIRT, 3));
+        var plan = BundleGathering.planContainer(current, 5, stack -> !stack.is(Items.SHULKER_BOX), sources, true)
+                .orElseThrow();
+        check(plan.outcome() == BundleGathering.Outcome.FILLED, "Container gather reports leftovers when slots fill");
+        var slots = ContainerSlots.read(plan.contents(), 5).orElseThrow();
+        same(slots.get(1), new ItemStack(Items.STONE, 64), "Existing partial stack fills in place");
+        same(slots.get(0), new ItemStack(Items.STONE, 6), "Overflow fills the first empty slot");
+        same(slots.get(2), worn, "Worn sword fills the next empty slot with its damage intact");
+        same(slots.get(3), fresh, "Existing sword keeps its slot index");
+        same(slots.get(4), stewA, "Existing stew keeps its slot index and effect");
+        check(ContainerSlots.totalCount(plan.contents()) - ContainerSlots.totalCount(current)
+                        == ContainerSlots.totalCount(sources) - ContainerSlots.totalCount(plan.remaining()),
+                "Container gathering conserves items");
+        same(plan.remaining().get(2), stewB, "Stew left behind when container has no room for it");
+        same(plan.remaining().get(3), new ItemStack(Items.SHULKER_BOX), "Rejected item stays in source");
+        same(plan.remaining().get(4), new ItemStack(Items.DIRT, 3), "Unmatched item stays in source");
+        check(sources.getFirst().getCount() == 10, "Container gathering leaves sources untouched");
+
+        var roomierPlan = BundleGathering.planContainer(current, 6, stack -> !stack.is(Items.SHULKER_BOX),
+                List.of(new ItemStack(Items.SHULKER_BOX), stewB), true).orElseThrow();
+        check(roomierPlan.outcome() == BundleGathering.Outcome.GATHERED, "Stew gathers ignoring effect differences");
+        same(roomierPlan.remaining().getFirst(), new ItemStack(Items.SHULKER_BOX), "mayPlace blocks shulker nesting");
+        same(ContainerSlots.read(roomierPlan.contents(), 6).orElseThrow().get(0), stewB,
+                "Gathered stew keeps its original effect");
+
+        var strict = BundleGathering.planContainer(current, 6, stack -> true, List.of(worn), false).orElseThrow();
+        check(strict.outcome() == BundleGathering.Outcome.NOTHING_MATCHED && strict.contents() == current,
+                "Strict container gathering checks durability");
+        var full = BundleGathering.planContainer(
+                ItemContainerContents.fromItems(List.of(new ItemStack(Items.STONE, 64))), 1, stack -> true,
+                List.of(new ItemStack(Items.STONE, 5)), true).orElseThrow();
+        check(full.outcome() == BundleGathering.Outcome.BUNDLE_FULL, "Full container reports BUNDLE_FULL");
+
+        ItemContainerContents overstacked = ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND_SWORD, 3)));
+        check(BundleGathering.planContainer(overstacked, 2, stack -> true,
+                        List.of(new ItemStack(Items.DIAMOND_SWORD)), true).isEmpty(),
+                "Container gathering rejects overstacked templates");
+        check(BundleGathering.planContainer(current, 3, stack -> true, List.of(), true).isEmpty(),
+                "Container gathering rejects contents exceeding capacity");
+
+        var limited = BundleGathering.planSlots(
+                List.of(new ItemStack(Items.STONE, 10), ItemStack.EMPTY, ItemStack.EMPTY), 16, stack -> true,
+                List.of(new ItemStack(Items.STONE, 25)), true).orElseThrow();
+        check(limited.outcome() == BundleGathering.Outcome.GATHERED, "Slot gathering fits within custom stack limit");
+        check(limited.slots().get(0).getCount() == 16 && limited.slots().get(1).getCount() == 16
+                        && limited.slots().get(2).getCount() == 3,
+                "Slot gathering splits across empty slots respecting maxSlotStackSize");
+    }
+
     private static void requestCodec() {
         var registry = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         var hashOps = registry.createSerializationContext(HashOps.CRC32C_INSTANCE);
@@ -188,6 +261,9 @@ public final class BundleGatheringTest {
         bundle.set(DataComponents.BUNDLE_CONTENTS, contents(new ItemStack(Items.STONE, 3)));
         var request = new BundleGatherRequest(1, 2, 3, 4, HashedStack.create(bundle, hasher), 1L << 35, true);
         var carried = new CarriedBundleGatherRequest(5, 6, 7, 8, HashedStack.create(bundle, hasher), -1L, false);
+        ItemStack shulker = new ItemStack(Items.SHULKER_BOX);
+        shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.STONE, 4))));
+        var shulkerHash = HashedStack.create(shulker, hasher);
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry);
         try {
             BundleGatherRequest.STREAM_CODEC.encode(buffer, request);
@@ -195,6 +271,16 @@ public final class BundleGatheringTest {
             check(BundleGatherRequest.STREAM_CODEC.decode(buffer).equals(request), "Gather request network round trip");
             check(CarriedBundleGatherRequest.STREAM_CODEC.decode(buffer).equals(carried),
                     "Carried gather request network round trip");
+            for (boolean isCarried : List.of(false, true)) {
+                for (boolean isDump : List.of(false, true)) {
+                    var storageReq = new StorageTransferRequest(9, 2, 3, isCarried ? -1 : 4, isCarried, isDump,
+                            shulkerHash, 1L << 35, !isDump);
+                    StorageTransferRequest.STREAM_CODEC.encode(buffer, storageReq);
+                    var decoded = StorageTransferRequest.STREAM_CODEC.decode(buffer);
+                    check(decoded.equals(storageReq), "Storage transfer request round trip");
+                    check(decoded.target().matches(shulker, hasher), "Storage transfer digest matches shulker");
+                }
+            }
         } finally {
             buffer.release();
         }

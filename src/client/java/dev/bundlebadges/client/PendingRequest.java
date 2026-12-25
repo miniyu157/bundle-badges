@@ -31,15 +31,16 @@ final class PendingRequest {
         return id;
     }
 
-    /** Shows the server's message, if any. Results for abandoned requests are ignored. */
-    void complete(int requestId, String message) {
+    /** Shows the server's message, if any. Returns false when {@code requestId} does not match the pending request. */
+    boolean complete(int requestId, String message) {
         if (requestId != id) {
-            return;
+            return false;
         }
         clear();
         if (!message.isEmpty()) {
             ScreenErrorMessage.show(Component.translatable(message));
         }
+        return true;
     }
 
     /** Abandons the request when its screen closes or the server stops answering. */

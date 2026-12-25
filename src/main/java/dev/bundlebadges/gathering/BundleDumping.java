@@ -2,10 +2,12 @@ package dev.bundlebadges.gathering;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.ToIntFunction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
 
 public final class BundleDumping {
     public enum Outcome {
@@ -22,15 +24,41 @@ public final class BundleDumping {
     public record Plan(Outcome outcome, BundleContents contents, List<ItemStack> destinationItems) {
     }
 
+    public record SlotsPlan(Outcome outcome, List<ItemStack> slots, List<ItemStack> destinationItems) {
+    }
+
+    public record ContainerPlan(Outcome outcome, ItemContainerContents contents, List<ItemStack> destinationItems) {
+    }
+
     private BundleDumping() {
     }
 
     public static Plan plan(BundleContents current, List<Destination> destinations, boolean ignoreDurability) {
+        List<ItemStack> items = current.items().stream().map(ItemStackTemplate::create).toList();
+        SlotsPlan plan = planSlots(items, destinations, ignoreDurability);
+        if (plan.outcome() == Outcome.NOTHING_MATCHED || plan.outcome() == Outcome.NO_SPACE) {
+            return new Plan(plan.outcome(), current, plan.destinationItems());
+        }
+        List<ItemStackTemplate> contents = plan.slots().stream().filter(entry -> !entry.isEmpty())
+                .map(ItemStackTemplate::fromNonEmptyStack).toList();
+        BundleContents result = contents.isEmpty() ? BundleContents.EMPTY : new BundleContents(contents);
+        return new Plan(plan.outcome(), result, plan.destinationItems());
+    }
+
+    /**
+     * Moves matching items from {@code currentSlots} into {@code destinations}, topping up identical stacks before
+     * using empty slots. Remaining and partial stacks keep their original slot positions.
+     */
+    public static SlotsPlan planSlots(List<ItemStack> currentSlots, List<Destination> destinations,
+                                      boolean ignoreDurability) {
         List<ItemStack> updated = new ArrayList<>(destinations.stream().map(Destination::item).toList());
-        List<ItemStack> remaining = current.items().stream().map(template -> template.create()).toList();
+        List<ItemStack> remaining = currentSlots.stream().map(ItemStack::copy).toList();
         List<ItemStack> matches = new ArrayList<>();
         boolean moved = false;
         for (ItemStack entry : remaining) {
+            if (entry.isEmpty()) {
+                continue;
+            }
             StackKey key = StackKey.of(entry).forTransfer(ignoreDurability);
             boolean matched = false;
             for (int index = 0; index < destinations.size(); index++) {
@@ -52,7 +80,7 @@ public final class BundleDumping {
             }
         }
         if (matches.isEmpty()) {
-            return new Plan(Outcome.NOTHING_MATCHED, current, List.copyOf(updated));
+            return new SlotsPlan(Outcome.NOTHING_MATCHED, copySlots(currentSlots), List.copyOf(updated));
         }
 
         for (ItemStack entry : matches) {
@@ -65,14 +93,35 @@ public final class BundleDumping {
             }
         }
         if (!moved) {
-            return new Plan(Outcome.NO_SPACE, current, List.copyOf(updated));
+            return new SlotsPlan(Outcome.NO_SPACE, copySlots(currentSlots), List.copyOf(updated));
         }
 
-        List<ItemStackTemplate> contents = remaining.stream().filter(entry -> !entry.isEmpty())
-                .map(ItemStackTemplate::fromNonEmptyStack).toList();
-        BundleContents result = contents.isEmpty() ? BundleContents.EMPTY : new BundleContents(contents);
+        List<ItemStack> result = remaining.stream()
+                .map(entry -> entry.isEmpty() ? ItemStack.EMPTY : entry)
+                .toList();
         Outcome outcome = matches.stream().anyMatch(entry -> !entry.isEmpty()) ? Outcome.PARTIAL : Outcome.DUMPED;
-        return new Plan(outcome, result, List.copyOf(updated));
+        return new SlotsPlan(outcome, result, List.copyOf(updated));
+    }
+
+    /**
+     * Moves matching items from {@code current} into {@code destinations}. Returns empty when {@code current} exceeds
+     * {@code capacity} or holds invalid stack counts.
+     */
+    public static Optional<ContainerPlan> planContainer(ItemContainerContents current, int capacity,
+                                                        List<Destination> destinations, boolean ignoreDurability) {
+        var read = ContainerSlots.read(current, capacity);
+        if (read.isEmpty()) {
+            return Optional.empty();
+        }
+        SlotsPlan plan = planSlots(read.get(), destinations, ignoreDurability);
+        ItemContainerContents result = plan.outcome() == Outcome.NOTHING_MATCHED || plan.outcome() == Outcome.NO_SPACE
+                ? current
+                : ItemContainerContents.fromItems(plan.slots());
+        return Optional.of(new ContainerPlan(plan.outcome(), result, plan.destinationItems()));
+    }
+
+    private static List<ItemStack> copySlots(List<ItemStack> slots) {
+        return slots.stream().map(stack -> stack.isEmpty() ? ItemStack.EMPTY : stack.copy()).toList();
     }
 
     private static boolean move(ItemStack entry, Destination destination, List<ItemStack> updated, int index) {

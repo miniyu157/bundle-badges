@@ -17,10 +17,13 @@ import net.minecraft.network.HashedStack;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.HashOps;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.component.SuspiciousStewEffects;
 
 public final class BundleDumpingTest {
     private BundleDumpingTest() {
@@ -32,6 +35,7 @@ public final class BundleDumpingTest {
         competeForSpaceInBundleOrder();
         respectPlacementAndCapacity();
         distinguishNoMatchAndNoSpace();
+        containerAndSlotDumping();
         requestCodec();
     }
 
@@ -105,6 +109,64 @@ public final class BundleDumpingTest {
         var noSpace = plan(current, slot(new ItemStack(Items.STONE, 64)), new Destination(ItemStack.EMPTY, item -> 0));
         check(noSpace.outcome() == Outcome.NO_SPACE && noSpace.contents() == current,
                 "Matching items stay unchanged when no slot can accept them");
+    }
+
+    private static void containerAndSlotDumping() {
+        ItemStack iron = new ItemStack(Items.IRON_INGOT, 63);
+        ItemStack fresh = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack worn = fresh.copy();
+        worn.set(DataComponents.DAMAGE, 33);
+        ItemStack stewA = new ItemStack(Items.SUSPICIOUS_STEW);
+        stewA.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, new SuspiciousStewEffects(List.of(
+                new SuspiciousStewEffects.Entry(MobEffects.POISON, 100))));
+        ItemStack stewB = new ItemStack(Items.SUSPICIOUS_STEW);
+        stewB.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, new SuspiciousStewEffects(List.of(
+                new SuspiciousStewEffects.Entry(MobEffects.NIGHT_VISION, 200))));
+        ItemContainerContents current = ItemContainerContents.fromItems(List.of(
+                ItemStack.EMPTY,
+                new ItemStack(Items.IRON_INGOT, 20),
+                new ItemStack(Items.DIRT, 5),
+                worn,
+                stewB));
+        var destinations = List.of(slot(iron), slot(fresh), slot(stewA), slot(ItemStack.EMPTY));
+        var partial = BundleDumping.planContainer(current, 9, destinations, true).orElseThrow();
+        check(partial.outcome() == Outcome.PARTIAL, "Container dump reports PARTIAL when empty slot runs out");
+        var remainingSlots = ContainerSlots.read(partial.contents(), 9).orElseThrow();
+        same(partial.destinationItems().get(0), new ItemStack(Items.IRON_INGOT, 64),
+                "Container dump tops up existing stack first");
+        same(partial.destinationItems().get(3), new ItemStack(Items.IRON_INGOT, 19),
+                "Overflow uses the empty destination slot");
+        check(remainingSlots.get(1).isEmpty(), "Fully dumped slot becomes empty");
+        same(remainingSlots.get(2), new ItemStack(Items.DIRT, 5), "Unmatched slot keeps its position");
+        same(remainingSlots.get(3), worn, "Unplaced matching sword keeps its slot");
+        same(remainingSlots.get(4), stewB, "Unplaced matching stew keeps its slot");
+        check(ContainerSlots.totalCount(current) - ContainerSlots.totalCount(partial.contents())
+                        == ContainerSlots.totalCount(partial.destinationItems())
+                        - ContainerSlots.totalCount(destinations.stream().map(Destination::item).toList()),
+                "Container dump conserves items");
+
+        var strict = BundleDumping.planContainer(
+                ItemContainerContents.fromItems(List.of(worn)), 9, List.of(slot(fresh), slot(ItemStack.EMPTY)), false)
+                .orElseThrow();
+        check(strict.outcome() == Outcome.NOTHING_MATCHED, "Strict container dump checks durability");
+
+        var noSpace = BundleDumping.planContainer(
+                ItemContainerContents.fromItems(List.of(new ItemStack(Items.STONE, 2))), 9,
+                List.of(slot(new ItemStack(Items.STONE, 64))), true).orElseThrow();
+        check(noSpace.outcome() == Outcome.NO_SPACE, "Container dump reports NO_SPACE when destinations are full");
+
+        var emptied = BundleDumping.planContainer(
+                ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, stewB)), 9,
+                List.of(slot(stewA), slot(ItemStack.EMPTY)), true).orElseThrow();
+        check(emptied.outcome() == Outcome.DUMPED && emptied.contents() == ItemContainerContents.EMPTY,
+                "Fully emptied container returns ItemContainerContents.EMPTY");
+        same(emptied.destinationItems().getLast(), stewB, "Deposited stew keeps its effect");
+
+        ItemContainerContents overstacked = ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND_SWORD, 3)));
+        check(BundleDumping.planContainer(overstacked, 2, List.of(slot(ItemStack.EMPTY)), true).isEmpty(),
+                "Container dump rejects overstacked templates");
+        check(BundleDumping.planContainer(current, 3, destinations, true).isEmpty(),
+                "Container dump rejects contents exceeding capacity");
     }
 
     private static void requestCodec() {

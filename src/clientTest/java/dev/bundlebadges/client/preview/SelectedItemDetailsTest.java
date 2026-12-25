@@ -17,6 +17,7 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import org.apache.commons.lang3.math.Fraction;
 
 public final class SelectedItemDetailsTest {
     private SelectedItemDetailsTest() {
@@ -71,5 +72,21 @@ public final class SelectedItemDetailsTest {
                 "Preview clamps right and bottom edges within the screen");
         var inside = PreviewLayout.BOUNDED_POSITIONER.positionTooltip(400, 240, 100, 60, 150, 80);
         check(inside.x() == 100 && inside.y() == 60, "In-bounds preview keeps its position");
+
+        ItemStack enchantedSword = new ItemStack(Items.DIAMOND_SWORD);
+        enchantedSword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+        var nonBundleDetails = PreviewLayout.detailLines(enchantedSword, null, context, true, true);
+        check(nonBundleDetails.equals(bookLines), "Non-bundle storage omits weight hints and keeps enchantment details");
+        var bundleDetails = PreviewLayout.detailLines(enchantedSword, Fraction.ONE, context, true, true);
+        check(bundleDetails.size() == 2 && bundleDetails.getLast().equals(bookLines.getFirst()),
+                "Bundle preview keeps weight hint followed by enchantment details");
+        check(PreviewLayout.detailLines(new ItemStack(Items.DIAMOND_SWORD), null, context, true, true).isEmpty(),
+                "Unenchanted heavy item in non-bundle storage adds no lines");
+        check(PreviewLayout.detailLines(new ItemStack(Items.ENDER_PEARL), null, context, true, true).isEmpty(),
+                "Ender pearl in non-bundle storage adds no lines");
+        check(PreviewLayout.detailLines(enchantedSword, null, context, true, false).isEmpty(),
+                "Disabling item details suppresses enchantments in non-bundle storage");
+        check(PreviewLayout.detailLines(instant, null, context, true, false).isEmpty(),
+                "Disabling item details suppresses potion effects in non-bundle storage");
     }
 }

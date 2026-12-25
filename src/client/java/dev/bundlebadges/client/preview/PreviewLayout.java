@@ -29,14 +29,30 @@ public final class PreviewLayout {
     /** Lines shown under the name of the selected item {@code stack} in a bundle holding {@code capacity}. */
     public static List<ClientTooltipComponent> details(ItemStack stack, Fraction capacity, Font font) {
         Minecraft client = Minecraft.getInstance();
+        List<Component> lines = detailLines(stack, capacity, Item.TooltipContext.of(client.level),
+                ClientConfig.bundleWeightHintsEnabled(), ClientConfig.selectedItemDetailsEnabled());
+        return components(lines, font, client.getWindow().getGuiScaledWidth());
+    }
+
+    /**
+     * Lines shown under the name of the selected item in an Item Interactions storage tooltip. Only bundles have a
+     * weight capacity and therefore weight hints.
+     */
+    public static List<ClientTooltipComponent> storageDetails(Object tooltip, ItemStack stack, Font font) {
+        Fraction capacity = tooltip instanceof ClientBundleTooltip bundle ? capacity(bundle) : null;
+        return details(stack, capacity, font);
+    }
+
+    static List<Component> detailLines(ItemStack stack, Fraction capacity, Item.TooltipContext context,
+                                       boolean weightHints, boolean itemDetails) {
         List<Component> lines = new ArrayList<>();
-        if (ClientConfig.bundleWeightHintsEnabled()) {
+        if (capacity != null && weightHints) {
             BundleWeightHints.line(stack, capacity).ifPresent(lines::add);
         }
-        if (ClientConfig.selectedItemDetailsEnabled()) {
-            lines.addAll(SelectedItemDetails.lines(stack, Item.TooltipContext.of(client.level)));
+        if (itemDetails) {
+            lines.addAll(SelectedItemDetails.lines(stack, context));
         }
-        return components(lines, font, client.getWindow().getGuiScaledWidth());
+        return List.copyOf(lines);
     }
 
     /**

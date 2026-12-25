@@ -5,6 +5,7 @@ import static dev.bundlebadges.test.TestSupport.check;
 import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.network.BundleSortRequest;
 import dev.bundlebadges.network.CarriedBundleSortRequest;
+import dev.bundlebadges.network.StorageSortRequest;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import net.minecraft.core.RegistryAccess;
@@ -15,10 +16,12 @@ import net.minecraft.network.HashedStack;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.HashOps;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
 import org.apache.commons.lang3.math.Fraction;
 
 public final class BundleSortingTest {
@@ -37,6 +40,8 @@ public final class BundleSortingTest {
         emptyContents();
         idempotence();
         eligibility();
+        containerSorting();
+        enderChestContainerSorting();
         requestCodec();
     }
 
@@ -186,6 +191,76 @@ public final class BundleSortingTest {
         check(!BundleStacks.isSingleNonEmptyBundle(fake), "Bundle contents on another item are not sortable");
     }
 
+    private static void containerSorting() {
+        ItemStack namedStone = new ItemStack(Items.STONE);
+        namedStone.set(DataComponents.CUSTOM_NAME, Component.literal("Named"));
+        ItemContainerContents input = ItemContainerContents.fromItems(List.of(
+                ItemStack.EMPTY,
+                new ItemStack(Items.OAK_LOG, 10),
+                ItemStack.EMPTY,
+                new ItemStack(Items.STONE, 20),
+                new ItemStack(Items.DIAMOND_SWORD),
+                namedStone,
+                new ItemStack(Items.STONE, 50),
+                new ItemStack(Items.DIAMOND_SWORD)));
+        ItemContainerContents sorted = BundleSorting.sortedContainerContents(input, 27, item -> 0).orElseThrow();
+        List<ItemStack> items = sorted.nonEmptyItemCopyStream().toList();
+        check(items.size() == 6, "Container sorting merges identical stacks and packs non-empty slots");
+        check(items.get(0).is(Items.DIAMOND_SWORD) && items.get(1).is(Items.DIAMOND_SWORD),
+                "Container sorting keeps unstackable items separate");
+        check(items.get(2).is(Items.OAK_LOG) && items.get(2).getCount() == 10,
+                "Container sorting orders by registry id");
+        check(items.get(3).is(Items.STONE) && items.get(3).getCount() == 64 && items.get(3).getComponentsPatch().isEmpty(),
+                "Container sorting splits merged stacks at max stack size");
+        check(items.get(4).is(Items.STONE) && items.get(4).getCount() == 6 && items.get(4).getComponentsPatch().isEmpty(),
+                "Container sorting keeps remainder stack after full stack");
+        check(items.get(5).is(Items.STONE) && items.get(5).getComponentsPatch().size() == 1,
+                "Container sorting keeps stacks with different components separate");
+        check(totalCount(input.nonEmptyItemCopyStream().toList()) == totalCount(items),
+                "Container sorting conserves total item count");
+        ItemContainerContents twice = BundleSorting.sortedContainerContents(sorted, 27, item -> 0).orElseThrow();
+        check(twice.equals(sorted), "Container sorting is idempotent");
+        check(BundleSorting.sortedContainerContents(ItemContainerContents.EMPTY, 27, item -> 0).isEmpty(),
+                "Empty container contents are rejected");
+        check(BundleSorting.sortedContainerContents(input, 5, item -> 0).isEmpty(),
+                "Container sorting rejects results exceeding slot capacity");
+        ItemContainerContents overstacked = ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND_SWORD, 3)));
+        check(BundleSorting.sortedContainerContents(overstacked, 2, item -> 0).isEmpty(),
+                "Container sorting rejects unstackable overflow");
+    }
+
+    private static void enderChestContainerSorting() {
+        SimpleContainer container = new SimpleContainer(27);
+        container.setItem(2, new ItemStack(Items.OAK_LOG, 5));
+        container.setItem(7, new ItemStack(Items.STONE, 20));
+        container.setItem(12, new ItemStack(Items.DIAMOND_SWORD));
+        container.setItem(26, new ItemStack(Items.STONE, 50));
+        check(BundleSorting.sortContainer(container, item -> 0), "Non-empty container sorts successfully");
+        check(container.getItem(0).is(Items.DIAMOND_SWORD), "Sorted container starts at slot 0");
+        check(container.getItem(1).is(Items.OAK_LOG) && container.getItem(1).getCount() == 5,
+                "Sorted container packs log stack");
+        check(container.getItem(2).is(Items.STONE) && container.getItem(2).getCount() == 64,
+                "Sorted container splits stone at max stack size");
+        check(container.getItem(3).is(Items.STONE) && container.getItem(3).getCount() == 6,
+                "Sorted container keeps stone remainder");
+        for (int index = 4; index < container.getContainerSize(); index++) {
+            check(container.getItem(index).isEmpty(), "Trailing slots are cleared after sorting");
+        }
+        int total = 0;
+        for (int index = 0; index < container.getContainerSize(); index++) {
+            total += container.getItem(index).getCount();
+        }
+        check(total == 76, "Sorting container conserves total item count");
+
+        SimpleContainer tiny = new SimpleContainer(ItemStack.EMPTY, new ItemStack(Items.DIAMOND_SWORD, 3));
+        check(!BundleSorting.sortContainer(tiny, item -> 0), "Overflowing container sort fails");
+        check(tiny.getItem(0).isEmpty() && tiny.getItem(1).is(Items.DIAMOND_SWORD) && tiny.getItem(1).getCount() == 3,
+                "Failed container sort leaves original container unchanged");
+
+        SimpleContainer empty = new SimpleContainer(27);
+        check(!BundleSorting.sortContainer(empty, item -> 0), "Empty container sort returns false");
+    }
+
     private static void requestCodec() {
         var registry = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         var hashOps = registry.createSerializationContext(HashOps.CRC32C_INSTANCE);
@@ -207,9 +282,29 @@ public final class BundleSortingTest {
             CarriedBundleSortRequest.STREAM_CODEC.encode(buffer, carried);
             check(CarriedBundleSortRequest.STREAM_CODEC.decode(buffer).equals(carried),
                     "Carried sort request network round trip");
+
+            ItemStack shulker = new ItemStack(Items.SHULKER_BOX);
+            shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.STONE, 4))));
+            var storageSlot = new StorageSortRequest(8, 9, 10, 11, false, HashedStack.create(shulker, hasher));
+            StorageSortRequest.STREAM_CODEC.encode(buffer, storageSlot);
+            var decodedStorageSlot = StorageSortRequest.STREAM_CODEC.decode(buffer);
+            check(decodedStorageSlot.equals(storageSlot), "Storage sort request network round trip");
+            check(decodedStorageSlot.target().matches(shulker, hasher), "Current shulker digest accepted");
+            ItemStack changedShulker = shulker.copy();
+            changedShulker.set(DataComponents.CONTAINER,
+                    ItemContainerContents.fromItems(List.of(new ItemStack(Items.STONE, 3))));
+            check(!decodedStorageSlot.target().matches(changedShulker, hasher), "Changed shulker contents digest rejected");
+            var storageCarried = new StorageSortRequest(12, 9, 10, -1, true, HashedStack.create(shulker, hasher));
+            StorageSortRequest.STREAM_CODEC.encode(buffer, storageCarried);
+            check(StorageSortRequest.STREAM_CODEC.decode(buffer).equals(storageCarried),
+                    "Carried storage sort request network round trip");
         } finally {
             buffer.release();
         }
+    }
+
+    private static int totalCount(List<ItemStack> stacks) {
+        return stacks.stream().mapToInt(ItemStack::getCount).sum();
     }
 
     private static BundleContents sortByRegistryOrder(BundleContents contents) {
