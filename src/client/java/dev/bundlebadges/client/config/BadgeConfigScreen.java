@@ -5,6 +5,7 @@ import dev.bundlebadges.client.KeyBindings;
 import dev.bundlebadges.client.platform.ClientPlatform;
 import java.time.ZoneId;
 import java.util.List;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -29,9 +30,12 @@ import net.minecraft.util.FormattedCharSequence;
 
 public final class BadgeConfigScreen extends ConfigScreen {
     private static final Identifier MOD_ICON = BundleBadges.id("icon.png");
+    private static final Identifier INFO_ICON = BundleBadges.id("info");
     private static final BuildInfo BUILD = BuildInfo.load();
     private StringWidget versionLabel;
     private List<FormattedCharSequence> versionTooltip;
+    private CompactHeaderWidget enhancementsHeader;
+    private List<FormattedCharSequence> enhancementsTooltip;
 
     private TallOptionsList optionsList;
     private CycleButton<Boolean> badgeToggle;
@@ -62,15 +66,25 @@ public final class BadgeConfigScreen extends ConfigScreen {
     @Override
     //? if >=26.4 {
     public void extractRenderState(GuiGraphicsExtractor graphics) {
+        if (enhancementsHeader != null) {
+            enhancementsHeader.resetRendered();
+        }
         super.extractRenderState(graphics);
         int mouseX = graphics.mouseX();
         int mouseY = graphics.mouseY();
     //? } else {
     /*public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        if (enhancementsHeader != null) {
+            enhancementsHeader.resetRendered();
+        }
         super.extractRenderState(graphics, mouseX, mouseY, delta);
     *///? }
         if (versionLabel.isHovered()) {
             graphics.setTooltipForNextFrame(font, versionTooltip, mouseX, mouseY);
+        } else if (enhancementsHeader != null && enhancementsTooltip != null
+                && optionsList.isMouseOver(mouseX, mouseY)
+                && enhancementsHeader.isLabelHovered(mouseX, mouseY)) {
+            graphics.setTooltipForNextFrame(font, enhancementsTooltip, mouseX, mouseY);
         }
     }
 
@@ -103,7 +117,10 @@ public final class BadgeConfigScreen extends ConfigScreen {
         guideWidget = new GuideWidget(310, 36, font);
         optionsList.addGuide(guideWidget);
 
-        addSectionHeader(Component.translatable("bundle_badges.config.section.enhancements"));
+        enhancementsHeader = new CompactHeaderWidget(310,
+                Component.translatable("bundle_badges.config.section.enhancements"), font, INFO_ICON);
+        optionsList.addCompactHeader(enhancementsHeader);
+        updateEnhancementsTooltip();
 
         Component sortingName = Component.translatable("bundle_badges.config.bundle_sorting");
         sortToggle = CycleButton.onOffBuilder(ClientConfig.bundleSortingEnabled())
@@ -192,6 +209,36 @@ public final class BadgeConfigScreen extends ConfigScreen {
         if (guideWidget != null) {
             guideWidget.setMessage(guideMessage());
         }
+        updateEnhancementsTooltip();
+    }
+
+    private void updateEnhancementsTooltip() {
+        int maxWidth = Math.min(220, Math.max(140, width - 24));
+        enhancementsTooltip = font.split(enhancementsTooltipComponent(), maxWidth);
+    }
+
+    private static Component enhancementsTooltipComponent() {
+        var text = Component.translatable("bundle_badges.config.section.enhancements.tooltip.title")
+                .withStyle(ChatFormatting.WHITE);
+        text.append("\n\n").append(modCompatibilityEntry("Metal Bundles", "metalbundles",
+                "bundle_badges.config.section.enhancements.tooltip.metal_bundles"));
+        text.append("\n\n").append(modCompatibilityEntry("Easy Shulker Boxes", "easyshulkerboxes",
+                "bundle_badges.config.section.enhancements.tooltip.easy_shulker_boxes"));
+        return text;
+    }
+
+    private static Component modCompatibilityEntry(String name, String modId, String descriptionKey) {
+        boolean loaded = FabricLoader.getInstance().isModLoaded(modId);
+        Component status = Component.translatable(loaded
+                        ? "bundle_badges.config.section.enhancements.tooltip.installed"
+                        : "bundle_badges.config.section.enhancements.tooltip.not_installed")
+                .withStyle(loaded ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+        return Component.literal(name).withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(" (").withStyle(ChatFormatting.GRAY))
+                .append(status)
+                .append(Component.literal(")").withStyle(ChatFormatting.GRAY))
+                .append("\n")
+                .append(Component.translatable(descriptionKey).withStyle(ChatFormatting.GRAY));
     }
 
     private static Component modifierKeyLabel() {
@@ -241,7 +288,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
     }
 
     private void addSectionHeader(Component message) {
-        optionsList.addCompactHeader(new CompactHeaderWidget(310, message, font));
+        optionsList.addCompactHeader(new CompactHeaderWidget(310, message, font, null));
     }
 
     private static final class TallOptionsList extends OptionsList {
@@ -296,18 +343,44 @@ public final class BadgeConfigScreen extends ConfigScreen {
     }
 
     private static final class CompactHeaderWidget extends ClientPlatform.Widget {
-        private final Font font;
+        private static final int ICON_GAP = 4;
+        private static final int ICON_SIZE = 9;
 
-        private CompactHeaderWidget(int width, Component message, Font font) {
+        private final Font font;
+        private final Identifier infoSprite;
+        private boolean rendered;
+
+        private CompactHeaderWidget(int width, Component message, Font font, Identifier infoSprite) {
             super(0, 0, width, 18, message);
             this.font = font;
+            this.infoSprite = infoSprite;
             this.active = false;
+        }
+
+        private void resetRendered() {
+            rendered = false;
+        }
+
+        private boolean isLabelHovered(int mouseX, int mouseY) {
+            if (!rendered || infoSprite == null) {
+                return false;
+            }
+            int textWidth = font.width(getMessage());
+            int left = getX() + (getWidth() - textWidth) / 2 - 2;
+            int right = left + 2 + textWidth + ICON_GAP + ICON_SIZE + 2;
+            return mouseX >= left && mouseX < right && mouseY >= getY() && mouseY < getY() + getHeight();
         }
 
         @Override
         protected void draw(GuiGraphicsExtractor graphics) {
-            int x = getX() + (getWidth() - font.width(getMessage())) / 2;
-            graphics.text(font, getMessage(), x, getY() + 4, 0xFFAAAAAA, false);
+            rendered = true;
+            int textWidth = font.width(getMessage());
+            int x = getX() + (getWidth() - textWidth) / 2;
+            int y = getY() + 4;
+            graphics.text(font, getMessage(), x, y, 0xFFAAAAAA, false);
+            if (infoSprite != null) {
+                ClientPlatform.drawSprite(graphics, infoSprite, x + textWidth + ICON_GAP, y, ICON_SIZE, ICON_SIZE);
+            }
         }
 
         @Override

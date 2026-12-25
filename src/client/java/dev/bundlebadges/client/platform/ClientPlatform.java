@@ -54,6 +54,14 @@ public final class ClientPlatform {
         *///? }
     }
 
+    public static void drawSprite(GuiGraphicsExtractor graphics, Identifier sprite, int x, int y, int width, int height) {
+        //? if >=26.4 {
+        graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, width, height);
+        //? } else {
+        /*graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);
+        *///? }
+    }
+
     public static void drawTooltip(GuiGraphicsExtractor graphics, Font font,
                                    List<ClientTooltipComponent> components, int x, int y,
                                    ClientTooltipPositioner positioner, Identifier style) {
