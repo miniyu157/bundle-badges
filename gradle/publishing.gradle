@@ -91,6 +91,7 @@ publishMods {
             optional('metal-bundles')
             optional('travelersbackpack')
             optional('inventory-profiles-next')
+            optional('easy-shulker-boxes')
         }
     }
 }

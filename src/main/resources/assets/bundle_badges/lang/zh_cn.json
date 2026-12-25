@@ -1,6 +1,6 @@
 {
   "modmenu.summaryTranslation.bundle_badges": "使用可取回的物品角标一眼辨识收纳袋与潜影盒，以及可选的原版增强功能。",
-  "modmenu.descriptionTranslation.bundle_badges": "为收纳袋 (含 Metal Bundles) 与潜影盒贴上可取回的物品角标，并支持：对收纳袋内的物品重新排序、一键收拢和放回相符物品到容器、悬停收纳袋时显示附魔和药水时长 (仅客户端)、为收纳袋内重量偏高的物品进行标记 (仅客户端)。\n\n各项功能均可在模组菜单中独立控制开启。",
+  "modmenu.descriptionTranslation.bundle_badges": "为收纳袋 (含 Metal Bundles) 与潜影盒贴上可取回的物品角标，并支持：对收纳袋内的物品重新排序、一键收拢和放回相符物品到容器、悬停收纳袋时显示附魔和药水时长 (仅客户端)、为收纳袋内重量偏高的物品进行标记 (仅客户端)。安装 Easy Shulker Boxes 时，整理、收拢与放回及悬停预览详情同样支持潜影盒与末影箱。\n\n各项功能均可在模组菜单中独立控制开启。",
   "key.category.bundle_badges.main": "Bundle Badges 按键绑定",
   "key.bundle_badges.edit": "编辑角标 (按住并右键点击)",
   "key.bundle_badges.sort": "整理收纳袋 (仅悬停或持有时)",

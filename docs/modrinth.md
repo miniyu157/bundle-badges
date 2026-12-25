@@ -38,6 +38,7 @@ Bundle Badges requires **Fabric Loader 0.20.1+** and **Fabric API**. Choose the 
 - **Metal Bundles**: All features are supported. Weight hints use each bundle's actual capacity.
 - **Traveler's Backpack**: Gather from and deposit into backpack storage.
 - **Inventory Profiles Next**: Transfers skip locked slots. You can use the same sort key for both mods. Sorting a bundle won't sort your whole inventory.
+- **Easy Shulker Boxes**: Sorting, gathering, depositing, and enhanced tooltips also work on shulker boxes and ender chests (weight hints stay bundle-only).
 
 > **Retrieve your badges before uninstalling** or you may lose the items you used as badges. (｡•̀ᴗ-)✧
 

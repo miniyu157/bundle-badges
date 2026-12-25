@@ -20,7 +20,7 @@
     }
   },
   "icon": "assets/bundle_badges/icon.png",
-  "description": "Attach retrievable item badges to bundles (including Metal Bundles) and vanilla shulker boxes, plus extra enhancements:\n• Bundle Shortcuts: Hover over or carry a bundle to sort its contents, or gather and deposit matching items.\n• Better Hover Previews: View enchantment levels and potion durations on selected items (client-only).\n• Bundle Weight Hints: Highlight items that take up extra space in a bundle (client-only).\n\nEvery feature can be toggled independently in Mod Menu.",
+  "description": "Attach retrievable item badges to bundles (including Metal Bundles) and vanilla shulker boxes, plus extra enhancements:\n• Bundle Shortcuts: Hover over or carry a bundle to sort its contents, or gather and deposit matching items.\n• Better Hover Previews: View enchantment levels and potion durations on selected items (client-only).\n• Bundle Weight Hints: Highlight items that take up extra space in a bundle (client-only).\n\nWith Easy Shulker Boxes installed, sorting, gathering/depositing, and hover preview details also work on shulker boxes and ender chests. Every feature can be toggled independently in Mod Menu.",
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
