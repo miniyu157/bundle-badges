@@ -5,6 +5,7 @@ import dev.bundlebadges.compat.ItemInteractionsCompat;
 import dev.bundlebadges.gathering.BundleDumping;
 import dev.bundlebadges.gathering.BundleGathering;
 import dev.bundlebadges.gathering.GatherScope;
+import dev.bundlebadges.gathering.PortableTransfer;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -37,6 +38,8 @@ public final class GatherNetworking {
         PayloadTypeRegistry.serverboundPlay().register(BundleDumpRequest.TYPE, BundleDumpRequest.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(StorageTransferRequest.TYPE,
                 StorageTransferRequest.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(PortableTransferRequest.TYPE,
+                PortableTransferRequest.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BundleGatherResult.TYPE, BundleGatherResult.STREAM_CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BundleGatherRequest.TYPE, (request, context) ->
                 context.server().execute(() -> handle(context.player(), request.requestId(),
@@ -50,6 +53,9 @@ public final class GatherNetworking {
         ServerPlayNetworking.registerGlobalReceiver(StorageTransferRequest.TYPE, (request, context) ->
                 context.server().execute(() -> handle(context.player(), request.requestId(),
                         transferStorage(context.player(), request))));
+        ServerPlayNetworking.registerGlobalReceiver(PortableTransferRequest.TYPE, (request, context) ->
+                context.server().execute(() -> handle(context.player(), request.requestId(),
+                        transferPortable(context.player(), request))));
     }
 
     private static void handle(ServerPlayer player, int requestId, Reply reply) {
@@ -385,6 +391,200 @@ public final class GatherNetworking {
             total += template.count();
         }
         return total;
+    }
+
+    private static Reply transferPortable(ServerPlayer player, PortableTransferRequest request) {
+        String invalid = request.dump() ? DUMP_INVALID : INVALID;
+        String error = REQUESTS.checkCarriedAndSlot(player, request.requestId(), request.containerId(),
+                request.stateId(), request.slotId(), request.carried(), request.target());
+        if (!error.isEmpty()) {
+            return Reply.rejected(switch (error) {
+                case INVALID -> invalid;
+                case UNSUPPORTED -> request.dump() ? "bundle_badges.error.dump_unsupported" : UNSUPPORTED;
+                default -> error;
+            });
+        }
+        AbstractContainerMenu menu = player.containerMenu;
+        Slot anchor = SlotRequests.realSlot(player, request.slotId());
+        if (anchor == null || !GatherScope.supports(menu, anchor, player)) {
+            return Reply.rejected(invalid);
+        }
+        ItemStack carriedStack = menu.getCarried();
+        ItemStack hoveredStack = anchor.getItem();
+        Endpoint carried = classifyEndpoint(carriedStack, player);
+        Endpoint hovered = classifyEndpoint(hoveredStack, player);
+        if (carried == null || hovered == null) {
+            return Reply.rejected(invalid);
+        }
+        if (carried.isEnderChest() && hovered.isEnderChest()) {
+            return Reply.rejected(invalid);
+        }
+        if ((carried.isEnderChest() || hovered.isEnderChest()) && anchor.container == player.getEnderChestInventory()) {
+            return Reply.rejected(invalid);
+        }
+        Endpoint source = request.dump() ? carried : hovered;
+        Endpoint receiver = request.dump() ? hovered : carried;
+        boolean partialFirst = !request.dump();
+        Container enderChest = player.getEnderChestInventory();
+        List<ItemStack> sourceSlots = readEndpoint(source, enderChest);
+        if (sourceSlots == null) {
+            return Reply.rejected(invalid);
+        }
+        int beforeSourceCount = totalCount(sourceSlots);
+        PortableTransfer.Outcome outcome;
+        List<ItemStack> afterSourceSlots;
+        int beforeReceiverCount;
+        int afterReceiverCount;
+        BundleContents updatedReceiverBundle = null;
+        List<ItemStack> updatedReceiverSlots = null;
+        if (receiver.isBundle()) {
+            BundleContents currentReceiver = receiver.stack().get(DataComponents.BUNDLE_CONTENTS);
+            var readReceiver = PortableTransfer.readBundle(currentReceiver);
+            if (readReceiver.isEmpty()) {
+                return Reply.rejected(invalid);
+            }
+            beforeReceiverCount = totalCount(readReceiver.get());
+            var planned = PortableTransfer.planIntoBundle(sourceSlots, currentReceiver,
+                    ItemInteractionsCompat.maxBundleWeight(receiver.stack()), request.ignoreDurability(), partialFirst);
+            if (planned.isEmpty()) {
+                return Reply.rejected(invalid);
+            }
+            outcome = planned.get().outcome();
+            afterSourceSlots = planned.get().sourceSlots();
+            updatedReceiverBundle = planned.get().receiver();
+            afterReceiverCount = BundleStacks.totalCount(updatedReceiverBundle);
+        } else {
+            List<ItemStack> currentReceiverSlots = readEndpoint(receiver, enderChest);
+            if (currentReceiverSlots == null) {
+                return Reply.rejected(invalid);
+            }
+            beforeReceiverCount = totalCount(currentReceiverSlots);
+            int maxStack = receiver.isEnderChest() ? enderChest.getMaxStackSize() : Integer.MAX_VALUE;
+            var planned = PortableTransfer.planIntoSlots(sourceSlots, currentReceiverSlots, maxStack,
+                    receiver.storage().mayPlace(), request.ignoreDurability(), partialFirst);
+            if (planned.isEmpty()) {
+                return Reply.rejected(invalid);
+            }
+            outcome = planned.get().outcome();
+            afterSourceSlots = planned.get().sourceSlots();
+            updatedReceiverSlots = planned.get().receiverSlots();
+            if (updatedReceiverSlots.size() != currentReceiverSlots.size()) {
+                return Reply.rejected(invalid);
+            }
+            afterReceiverCount = totalCount(updatedReceiverSlots);
+        }
+        ItemStack storageForSelection = carried.isStorage() ? carriedStack
+                : hovered.isStorage() ? hoveredStack : null;
+        if (outcome == PortableTransfer.Outcome.NOTHING_MATCHED) {
+            return Reply.rejected(request.dump() ? "bundle_badges.error.dump_nothing" : "bundle_badges.error.gather_nothing");
+        }
+        if (outcome == PortableTransfer.Outcome.NO_SPACE) {
+            if (request.dump()) {
+                return Reply.rejected("bundle_badges.error.dump_no_space");
+            }
+            if (storageForSelection != null) {
+                ItemInteractionsCompat.clearSelectedItem(storageForSelection, player);
+            }
+            playBundleSound(player, SoundEvents.BUNDLE_INSERT_FAIL);
+            return Reply.rejected("");
+        }
+        int movedFromSource = beforeSourceCount - totalCount(afterSourceSlots);
+        int addedToReceiver = afterReceiverCount - beforeReceiverCount;
+        if (movedFromSource <= 0 || movedFromSource != addedToReceiver
+                || beforeSourceCount + beforeReceiverCount != totalCount(afterSourceSlots) + afterReceiverCount) {
+            return Reply.rejected(invalid);
+        }
+        ItemStack newSourceStack = source.isEnderChest() ? null : materializeEndpoint(source, afterSourceSlots);
+        ItemStack newReceiverStack = receiver.isEnderChest() ? null
+                : receiver.isBundle()
+                        ? withBundleContents(receiver.stack(), updatedReceiverBundle)
+                        : withContainerContents(receiver.stack(), PortableTransfer.toContainerContents(updatedReceiverSlots));
+        if (!source.isEnderChest() && newSourceStack == null || !receiver.isEnderChest() && newReceiverStack == null) {
+            return Reply.rejected(invalid);
+        }
+        ItemStack updatedCarried = request.dump() ? newSourceStack : newReceiverStack;
+        ItemStack updatedHovered = request.dump() ? newReceiverStack : newSourceStack;
+        if (!hovered.isEnderChest() && !anchor.mayPlace(updatedHovered)) {
+            return Reply.rejected(invalid);
+        }
+        if (!carried.isEnderChest()) {
+            menu.setCarried(updatedCarried);
+        }
+        if (!hovered.isEnderChest()) {
+            anchor.setByPlayer(updatedHovered, hoveredStack);
+        }
+        List<ItemStack> newEnderChestSlots = source.isEnderChest() ? afterSourceSlots
+                : receiver.isEnderChest() ? updatedReceiverSlots : null;
+        if (newEnderChestSlots != null) {
+            for (int index = 0; index < newEnderChestSlots.size(); index++) {
+                enderChest.setItem(index, newEnderChestSlots.get(index));
+            }
+            enderChest.setChanged();
+            ItemStack enderChestStack = carried.isEnderChest() ? carriedStack : hoveredStack;
+            ItemInteractionsCompat.broadcastChanges(enderChestStack, player);
+        }
+        if (storageForSelection != null) {
+            ItemInteractionsCompat.clearSelectedItem(storageForSelection, player);
+        }
+        SlotRequests.broadcastChanges(player);
+        playBundleSound(player, request.dump() ? SoundEvents.BUNDLE_REMOVE_ONE : SoundEvents.BUNDLE_INSERT);
+        String message = outcome == PortableTransfer.Outcome.PARTIAL
+                ? (request.dump() ? "bundle_badges.message.dump_partial" : "bundle_badges.message.gather_partial")
+                : "";
+        return new Reply(message, true);
+    }
+
+    private static Endpoint classifyEndpoint(ItemStack stack, ServerPlayer player) {
+        if (BundleStacks.isSingleNonEmptyBundle(stack)) {
+            return new Endpoint(stack, null);
+        }
+        var storage = ItemInteractionsCompat.storage(stack, player);
+        return storage.map(info -> new Endpoint(stack, info)).orElse(null);
+    }
+
+    private static List<ItemStack> readEndpoint(Endpoint endpoint, Container enderChest) {
+        if (endpoint.isBundle()) {
+            return PortableTransfer.readBundle(endpoint.stack().get(DataComponents.BUNDLE_CONTENTS)).orElse(null);
+        }
+        if (endpoint.isEnderChest()) {
+            return snapshot(enderChest);
+        }
+        return PortableTransfer.readContainer(endpoint.stack().get(DataComponents.CONTAINER),
+                endpoint.storage().capacity()).orElse(null);
+    }
+
+    private static ItemStack materializeEndpoint(Endpoint endpoint, List<ItemStack> slots) {
+        if (endpoint.isBundle()) {
+            var contents = PortableTransfer.toBundleContents(slots);
+            return contents.map(value -> withBundleContents(endpoint.stack(), value)).orElse(null);
+        }
+        return withContainerContents(endpoint.stack(), PortableTransfer.toContainerContents(slots));
+    }
+
+    private static ItemStack withBundleContents(ItemStack stack, BundleContents contents) {
+        ItemStack copy = stack.copy();
+        copy.set(DataComponents.BUNDLE_CONTENTS, contents);
+        return copy;
+    }
+
+    private static ItemStack withContainerContents(ItemStack stack, ItemContainerContents contents) {
+        ItemStack copy = stack.copy();
+        copy.set(DataComponents.CONTAINER, contents);
+        return copy;
+    }
+
+    private record Endpoint(ItemStack stack, ItemInteractionsCompat.StorageInfo storage) {
+        private boolean isBundle() {
+            return storage == null;
+        }
+
+        private boolean isStorage() {
+            return storage != null;
+        }
+
+        private boolean isEnderChest() {
+            return storage != null && storage.kind() == ItemInteractionsCompat.StorageKind.ENDER_CHEST;
+        }
     }
 
     private static Reply apply(ServerPlayer player, BundleHolder holder, BundleContents contents, List<Slot> slots,

@@ -51,6 +51,21 @@ final class SlotRequests {
         return matches(player, expected, player.containerMenu.getCarried()) ? "" : STALE;
     }
 
+    /** Checks both the cursor stack and a modifiable slot against what the client saw under a single request id. */
+    String checkCarriedAndSlot(ServerPlayer player, int requestId, int containerId, int stateId, int slotId,
+                               HashedStack expectedCarried, HashedStack expectedTarget) {
+        String error = checkMenu(player, requestId, containerId, stateId);
+        if (!error.isEmpty()) {
+            return error;
+        }
+        Slot slot = realSlot(player, slotId);
+        if (slot == null || !slot.allowModification(player)) {
+            return invalid;
+        }
+        return matches(player, expectedCarried, player.containerMenu.getCarried())
+                && matches(player, expectedTarget, slot.getItem()) ? "" : STALE;
+    }
+
     private String checkMenu(ServerPlayer player, int requestId, int containerId, int stateId) {
         Integer previous = lastRequest.get(player);
         if (requestId < 0 || previous != null && requestId <= previous) {

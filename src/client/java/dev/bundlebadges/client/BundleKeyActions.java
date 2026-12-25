@@ -13,6 +13,7 @@ import dev.bundlebadges.network.BundleSortRequest;
 import dev.bundlebadges.network.BundleSortResult;
 import dev.bundlebadges.network.CarriedBundleGatherRequest;
 import dev.bundlebadges.network.CarriedBundleSortRequest;
+import dev.bundlebadges.network.PortableTransferRequest;
 import dev.bundlebadges.network.StorageSortRequest;
 import dev.bundlebadges.network.StorageTransferRequest;
 import java.util.OptionalLong;
@@ -128,23 +129,59 @@ public final class BundleKeyActions {
             return null;
         }
         AbstractContainerMenu menu = hovered.menu();
+        if (!GatherScope.supports(menu, hovered.slot(), client.player)) {
+            return null;
+        }
+        boolean ignoreDurability = ClientConfig.ignoreDurability();
+        ItemStack carried = menu.getCarried();
+        boolean carriedBundle = BundleStacks.isSingleNonEmptyBundle(carried);
+        var carriedStorage = carriedBundle ? java.util.Optional.<ItemInteractionsCompat.StorageInfo>empty()
+                : ItemInteractionsCompat.storage(carried, client.player);
+        boolean carriedPortable = carriedBundle || carriedStorage.isPresent();
+        ItemStack hoveredStack = hovered.slot().getItem();
+        if (carriedPortable && hovered.slot().allowModification(client.player)) {
+            boolean hoveredBundle = BundleStacks.isSingleNonEmptyBundle(hoveredStack);
+            var hoveredStorage = hoveredBundle ? java.util.Optional.<ItemInteractionsCompat.StorageInfo>empty()
+                    : ItemInteractionsCompat.storage(hoveredStack, client.player);
+            if (hoveredBundle || hoveredStorage.isPresent()) {
+                boolean carriedEnder = carriedStorage.isPresent()
+                        && carriedStorage.get().kind() == ItemInteractionsCompat.StorageKind.ENDER_CHEST;
+                boolean hoveredEnder = hoveredStorage.isPresent()
+                        && hoveredStorage.get().kind() == ItemInteractionsCompat.StorageKind.ENDER_CHEST;
+                if (carriedEnder && hoveredEnder
+                        || (carriedEnder || hoveredEnder)
+                                && hovered.slot().container == client.player.getEnderChestInventory()) {
+                    return null;
+                }
+                if (ClientPlayNetworking.canSend(PortableTransferRequest.TYPE)) {
+                    ItemStack selectionTarget = carriedStorage.isPresent() ? carried.copyWithCount(1)
+                            : hoveredStorage.isPresent() ? hoveredStack.copyWithCount(1) : null;
+                    HashedStack carriedHash = hash(client, carried);
+                    HashedStack targetHash = hash(client, hoveredStack);
+                    return new BundleKeyAction.Target(hovered.screen(),
+                            requestId -> new PortableTransferRequest(requestId, menu.containerId, menu.getStateId(),
+                                    hovered.slotId(), dump, carriedHash, targetHash, ignoreDurability),
+                            selectionTarget == null ? null : message -> {
+                                if (client.player != null
+                                        && (message.isEmpty() || message.startsWith("bundle_badges.message."))) {
+                                    ItemInteractionsCompat.clearSelectedItem(selectionTarget, client.player);
+                                }
+                            });
+                }
+            }
+        }
         OptionalLong locked = InventoryProfilesCompat.lockedSlots();
-        if (!GatherScope.supports(menu, hovered.slot(), client.player)
-                || locked.isEmpty() && hovered.slot().container == client.player.getInventory()) {
+        if (locked.isEmpty() && hovered.slot().container == client.player.getInventory()) {
             return null;
         }
         long lockedSlots = locked.orElse(0);
-        boolean ignoreDurability = ClientConfig.ignoreDurability();
-        ItemStack carried = menu.getCarried();
-        if (BundleStacks.isSingleNonEmptyBundle(carried)) {
+        if (carriedBundle) {
             return bundleTransferTarget(client, hovered, menu, carried, true, lockedSlots, ignoreDurability, dump);
         }
-        var carriedStorage = ItemInteractionsCompat.storage(carried, client.player);
         if (carriedStorage.isPresent()) {
             return storageTransferTarget(client, hovered, menu, carried, carriedStorage.get(), true, lockedSlots,
                     ignoreDurability, dump);
         }
-        ItemStack hoveredStack = hovered.slot().getItem();
         if (BundleStacks.isSingleNonEmptyBundle(hoveredStack)) {
             return bundleTransferTarget(client, hovered, menu, hoveredStack, false, lockedSlots, ignoreDurability, dump);
         }
