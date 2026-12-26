@@ -11,7 +11,7 @@ Think of a badge as a tiny item frame on your bundle or shulker box. Put a picka
 
 - **Item Badges** (`Left Alt + Right-click`): Attach retrievable item badges to bundles and shulker boxes to tell them apart at a glance.
 - **Bundle Sorting** (`R`): Hover over or carry a bundle in an inventory screen to reorder its contents in Creative inventory order.
-- **Gather & Deposit** (`G` / `Shift + G`): In an inventory screen, hover over a bundle to gather matching items from the container it's in, or carry it to gather from the container under your cursor. `Shift + G` deposits items back.
+- **Gather & Deposit** (`G` / `Shift + G`): In an inventory screen, hover over a bundle to gather matching items from the container it's in, or carry it to gather from the container or another bundle under your cursor. `Shift + G` deposits items back.
 - **Enhanced Tooltips**: Show enchantment levels, potion effects, and durations for the selected item in a bundle preview.
 - **Weight Hints**: Highlight high-weight items in amber or red and show the selected stack's weight per item and capacity share.
 
