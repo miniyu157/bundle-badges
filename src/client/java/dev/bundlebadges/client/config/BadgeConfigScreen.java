@@ -1,5 +1,6 @@
 package dev.bundlebadges.client.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.bundlebadges.BundleBadges;
 import dev.bundlebadges.client.KeyBindings;
 import dev.bundlebadges.client.platform.ClientPlatform;
@@ -22,7 +23,8 @@ import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
-import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -50,6 +52,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
     private Button gatherKeyButton;
     private Button resetButton;
     private GuideWidget guideWidget;
+    private KeyMapping listeningKey;
 
     public BadgeConfigScreen(Screen parent) {
         super(parent, Component.translatable("bundle_badges.config.title"));
@@ -120,8 +123,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
                     ClientConfig.setBadgesEnabled(enabled);
                     updateResetButton();
                 });
-        modifierKeyButton = Button.builder(modifierKeyLabel(), button ->
-                        minecraft.gui.setScreen(new KeyBindsScreen(this, options)))
+        modifierKeyButton = Button.builder(modifierKeyLabel(), button -> startListening(KeyBindings.EDIT_BADGE))
                 .width(150)
                 .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.modifier_key.description")))
                 .build();
@@ -143,8 +145,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
                     ClientConfig.setBundleSortingEnabled(enabled);
                     updateResetButton();
                 });
-        sortKeyButton = Button.builder(sortKeyBindingLabel(), button ->
-                        minecraft.gui.setScreen(new KeyBindsScreen(this, options)))
+        sortKeyButton = Button.builder(sortKeyBindingLabel(), button -> startListening(KeyBindings.SORT_BUNDLE))
                 .width(150)
                 .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.sort_key_binding.description")))
                 .build();
@@ -158,8 +159,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
                     ClientConfig.setBundleGatheringEnabled(enabled);
                     updateResetButton();
                 });
-        gatherKeyButton = Button.builder(gatherKeyBindingLabel(), button ->
-                        minecraft.gui.setScreen(new KeyBindsScreen(this, options)))
+        gatherKeyButton = Button.builder(gatherKeyBindingLabel(), button -> startListening(KeyBindings.GATHER_BUNDLE))
                 .width(150)
                 .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.gather_key_binding.description")))
                 .build();
@@ -195,7 +195,6 @@ public final class BadgeConfigScreen extends ConfigScreen {
         LinearLayout footer = layout.addToFooter(LinearLayout.horizontal().spacing(8));
         resetButton = Button.builder(Component.translatable("bundle_badges.config.reset_defaults"), button -> resetDefaults())
                 .width(150)
-                .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.reset_defaults.description")))
                 .build();
         footer.addChild(resetButton);
         footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).width(150).build());
@@ -209,7 +208,69 @@ public final class BadgeConfigScreen extends ConfigScreen {
         int middle = layout.getHeaderHeight() / 2;
         boolean fits = left >= (width + font.width(title)) / 2 + 6;
         versionLabel.setPosition(left, fits ? middle - font.lineHeight / 2 : middle + font.lineHeight / 2 + 2);
-        updateResetButton();
+        refreshKeyButtons();
+        updateSectionTooltips();
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (listeningKey != null) {
+            bindKey(listeningKey, event.isEscape() ? InputConstants.UNKNOWN : InputConstants.getKey(event));
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (listeningKey != null) {
+            if (listeningKey != KeyBindings.EDIT_BADGE) {
+                bindKey(listeningKey, InputConstants.Type.MOUSE.getOrCreate(event.button()));
+            }
+            return true;
+        }
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT
+                && optionsList != null && optionsList.isMouseOver(event.x(), event.y())) {
+            if (handleRightClickReset(event.x(), event.y(), modifierKeyButton, KeyBindings.EDIT_BADGE)
+                    || handleRightClickReset(event.x(), event.y(), sortKeyButton, KeyBindings.SORT_BUNDLE)
+                    || handleRightClickReset(event.x(), event.y(), gatherKeyButton, KeyBindings.GATHER_BUNDLE)) {
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public void removed() {
+        listeningKey = null;
+        super.removed();
+    }
+
+    private void startListening(KeyMapping mapping) {
+        listeningKey = mapping;
+        refreshKeyButtons();
+    }
+
+    private void bindKey(KeyMapping mapping, InputConstants.Key key) {
+        mapping.setKey(key);
+        KeyMapping.resetMapping();
+        options.save();
+        listeningKey = null;
+        refreshKeyButtons();
+    }
+
+    private boolean handleRightClickReset(double mouseX, double mouseY, Button button, KeyMapping mapping) {
+        if (button != null && button.isMouseOver(mouseX, mouseY)) {
+            if (!mapping.isDefault()) {
+                bindKey(mapping, mapping.getDefaultKey());
+                button.playDownSound(minecraft.getSoundManager());
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void refreshKeyButtons() {
         if (modifierKeyButton != null) {
             modifierKeyButton.setMessage(modifierKeyLabel());
         }
@@ -222,7 +283,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
         if (guideWidget != null) {
             guideWidget.setMessage(guideMessage());
         }
-        updateSectionTooltips();
+        updateResetButton();
     }
 
     private void updateSectionTooltips() {
@@ -263,19 +324,27 @@ public final class BadgeConfigScreen extends ConfigScreen {
                 .append(Component.translatable(descriptionKey).withStyle(ChatFormatting.GRAY));
     }
 
-    private static Component modifierKeyLabel() {
-        return CommonComponents.optionNameValue(
-                Component.translatable("bundle_badges.config.modifier_key"), boundKeyName(KeyBindings.EDIT_BADGE));
+    private Component modifierKeyLabel() {
+        return keyButtonLabel("bundle_badges.config.modifier_key", KeyBindings.EDIT_BADGE);
     }
 
-    private static Component sortKeyBindingLabel() {
-        return CommonComponents.optionNameValue(
-                Component.translatable("bundle_badges.config.sort_key_binding"), boundKeyName(KeyBindings.SORT_BUNDLE));
+    private Component sortKeyBindingLabel() {
+        return keyButtonLabel("bundle_badges.config.sort_key_binding", KeyBindings.SORT_BUNDLE);
     }
 
-    private static Component gatherKeyBindingLabel() {
-        return CommonComponents.optionNameValue(
-                Component.translatable("bundle_badges.config.gather_key_binding"), boundKeyName(KeyBindings.GATHER_BUNDLE));
+    private Component gatherKeyBindingLabel() {
+        return keyButtonLabel("bundle_badges.config.gather_key_binding", KeyBindings.GATHER_BUNDLE);
+    }
+
+    private Component keyButtonLabel(String labelKey, KeyMapping mapping) {
+        Component keyText = mapping == listeningKey
+                ? Component.literal("> ")
+                        .append(mapping.getTranslatedKeyMessage().copy()
+                                .withStyle(ChatFormatting.WHITE, ChatFormatting.UNDERLINE))
+                        .append(" <")
+                        .withStyle(ChatFormatting.YELLOW)
+                : boundKeyName(mapping);
+        return CommonComponents.optionNameValue(Component.translatable(labelKey), keyText);
     }
 
     private static Component guideMessage() {
@@ -293,19 +362,27 @@ public final class BadgeConfigScreen extends ConfigScreen {
         ClientConfig.setIgnoreDurability(true);
         ClientConfig.setSelectedItemDetailsEnabled(true);
         ClientConfig.setBundleWeightHintsEnabled(true);
+        KeyBindings.EDIT_BADGE.setKey(KeyBindings.EDIT_BADGE.getDefaultKey());
+        KeyBindings.SORT_BUNDLE.setKey(KeyBindings.SORT_BUNDLE.getDefaultKey());
+        KeyBindings.GATHER_BUNDLE.setKey(KeyBindings.GATHER_BUNDLE.getDefaultKey());
+        KeyMapping.resetMapping();
+        options.save();
+        listeningKey = null;
         badgeToggle.setValue(true);
         sortToggle.setValue(true);
         gatherToggle.setValue(true);
         detailsToggle.setValue(true);
         weightHintsToggle.setValue(true);
-        updateResetButton();
+        refreshKeyButtons();
     }
 
     private void updateResetButton() {
         if (resetButton != null) {
             resetButton.active = !ClientConfig.badgesEnabled() || !ClientConfig.bundleSortingEnabled()
                     || !ClientConfig.bundleGatheringEnabled() || !ClientConfig.selectedItemDetailsEnabled()
-                    || !ClientConfig.bundleWeightHintsEnabled() || !ClientConfig.ignoreDurability();
+                    || !ClientConfig.bundleWeightHintsEnabled() || !ClientConfig.ignoreDurability()
+                    || !KeyBindings.EDIT_BADGE.isDefault() || !KeyBindings.SORT_BUNDLE.isDefault()
+                    || !KeyBindings.GATHER_BUNDLE.isDefault();
         }
     }
 
