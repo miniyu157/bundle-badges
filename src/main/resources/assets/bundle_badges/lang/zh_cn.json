@@ -40,7 +40,7 @@
   "bundle_badges.config.ignore_durability": "忽略耐久差异",
   "bundle_badges.config.ignore_durability.description": "若不开启此选项，则要求附魔、耐久等词条都完全一致",
   "bundle_badges.config.selected_item_details": "更好的悬停预览 (仅客户端)",
-  "bundle_badges.config.selected_item_details.description": "在收纳袋悬停预览中，为选中项显示附魔名称、等级及药水效果时长",
+  "bundle_badges.config.selected_item_details.description": "在收纳袋悬停预览中，为选中项显示附魔、药水、不祥之瓶、唱片、山羊角、烟花、地图等关键详情",
   "bundle_badges.config.bundle_weight_hints": "重物占用提示 (仅客户端)",
   "bundle_badges.config.bundle_weight_hints.description": "在收纳袋悬停预览中，用§6琥珀色§f表示占用偏高，用§c红色§f表示单个就占满了原版收纳袋。选中这些物品时显示其占用容量的详情",
   "bundle_badges.config.reset_defaults": "恢复默认",
