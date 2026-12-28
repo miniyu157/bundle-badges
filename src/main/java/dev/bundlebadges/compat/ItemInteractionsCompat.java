@@ -57,6 +57,14 @@ public final class ItemInteractionsCompat {
      * or ender chest item for {@code player}.
      */
     public static Optional<StorageInfo> storage(ItemStack stack, Player player) {
+        return storage(stack, player, false);
+    }
+
+    /**
+     * Returns the storage metadata when {@code stack} is a modifiable Item Interactions container or ender chest item
+     * for {@code player}, optionally allowing empty storages.
+     */
+    public static Optional<StorageInfo> storage(ItemStack stack, Player player, boolean allowEmpty) {
         StorageApi loaded = storageApi();
         if (loaded == null || stack.isEmpty() || player == null) {
             return Optional.empty();
@@ -70,7 +78,7 @@ public final class ItemInteractionsCompat {
                 return Optional.empty();
             }
             if (!(boolean) loaded.allowModification().invoke(holder, stack, player)
-                    || !(boolean) loaded.hasContents().invoke(holder, stack, player)) {
+                    || !allowEmpty && !(boolean) loaded.hasContents().invoke(holder, stack, player)) {
                 return Optional.empty();
             }
             Predicate<ItemStack> mayPlace = candidate -> canPlace(loaded, storage, candidate);

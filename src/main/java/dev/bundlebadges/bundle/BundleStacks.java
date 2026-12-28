@@ -12,12 +12,14 @@ public final class BundleStacks {
     private BundleStacks() {
     }
 
+    public static boolean isSingleBundle(ItemStack stack) {
+        return !stack.isEmpty() && stack.getCount() == 1
+                && stack.getItem() instanceof BundleItem
+                && stack.get(DataComponents.BUNDLE_CONTENTS) != null;
+    }
+
     public static boolean isSingleNonEmptyBundle(ItemStack stack) {
-        if (stack.isEmpty() || stack.getCount() != 1 || !(stack.getItem() instanceof BundleItem)) {
-            return false;
-        }
-        BundleContents contents = stack.get(DataComponents.BUNDLE_CONTENTS);
-        return contents != null && !contents.isEmpty();
+        return isSingleBundle(stack) && !stack.get(DataComponents.BUNDLE_CONTENTS).isEmpty();
     }
 
     /** Appends {@code count} items like {@code prototype}, split into entries of at most one full stack. */

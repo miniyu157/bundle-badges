@@ -5,6 +5,7 @@ import static dev.bundlebadges.test.TestSupport.same;
 
 import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.gathering.PortableTransfer.Outcome;
+import dev.bundlebadges.network.PortableDepositRequest;
 import dev.bundlebadges.network.PortableTransferRequest;
 import io.netty.buffer.Unpooled;
 import java.util.Arrays;
@@ -33,6 +34,7 @@ public final class PortableTransferTest {
         bundleToBundle();
         bundleAndSlots();
         slotsToSlots();
+        dumpAll();
         invalidSourceRejected();
         requestCodec();
     }
@@ -169,6 +171,74 @@ public final class PortableTransferTest {
         check(noSpace.outcome() == Outcome.NO_SPACE, "Full receiver slots report NO_SPACE");
     }
 
+    private static void dumpAll() {
+        // Dump all into empty and non-empty bundles.
+        List<ItemStack> mixedSource = List.of(
+                new ItemStack(Items.STONE, 20),
+                new ItemStack(Items.DIRT, 10),
+                new ItemStack(Items.SHULKER_BOX));
+        var intoEmptyBundle = PortableTransfer.planIntoBundle(
+                mixedSource, BundleContents.EMPTY, Fraction.ONE, true, false, true).orElseThrow();
+        check(intoEmptyBundle.outcome() == Outcome.TRANSFERRED, "Dump all fills empty bundle with allowed items");
+        same(intoEmptyBundle.sourceSlots().get(2), new ItemStack(Items.SHULKER_BOX),
+                "Dump all keeps un-bundleable item in source");
+        check(BundleStacks.totalCount(intoEmptyBundle.receiver())
+                        == ContainerSlots.totalCount(mixedSource) - ContainerSlots.totalCount(intoEmptyBundle.sourceSlots()),
+                "Dump all into empty bundle conserves items");
+
+        BundleContents partialReceiver = bundle(new ItemStack(Items.COBBLESTONE, 50));
+        var partialBundle = PortableTransfer.planIntoBundle(
+                List.of(new ItemStack(Items.DIRT, 20)), partialReceiver, Fraction.ONE, true, false, true).orElseThrow();
+        check(partialBundle.outcome() == Outcome.PARTIAL, "Dump all into bundle stops at weight limit");
+        same(partialBundle.sourceSlots().getFirst(), new ItemStack(Items.DIRT, 6), "Dump all leaves overflow in source");
+        check(BundleStacks.totalCount(partialBundle.receiver()) == 64, "Dump all fills bundle to capacity");
+
+        var fullBundle = PortableTransfer.planIntoBundle(
+                List.of(new ItemStack(Items.DIRT, 4)), bundle(new ItemStack(Items.STONE, 64)),
+                Fraction.ONE, true, false, true).orElseThrow();
+        check(fullBundle.outcome() == Outcome.NO_SPACE, "Dump all into full bundle reports NO_SPACE");
+
+        var blockedBundle = PortableTransfer.planIntoBundle(
+                List.of(new ItemStack(Items.SHULKER_BOX)), BundleContents.EMPTY,
+                Fraction.getFraction(4, 1), true, false, true).orElseThrow();
+        check(blockedBundle.outcome() == Outcome.NOTHING_MATCHED,
+                "Dump all into bundle rejects only un-bundleable items");
+
+        // Dump all into empty and non-empty slots (respecting mayPlace and topping up identical stacks).
+        List<ItemStack> emptySlots = List.of(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
+        var intoEmptySlots = PortableTransfer.planIntoSlots(
+                mixedSource, emptySlots, 64, stack -> !stack.is(Items.SHULKER_BOX), true, false, true).orElseThrow();
+        check(intoEmptySlots.outcome() == Outcome.TRANSFERRED, "Dump all fills empty container slots");
+        same(intoEmptySlots.receiverSlots().get(0), new ItemStack(Items.STONE, 20), "Dump all places first item");
+        same(intoEmptySlots.receiverSlots().get(1), new ItemStack(Items.DIRT, 10), "Dump all places second item");
+        same(intoEmptySlots.sourceSlots().get(2), new ItemStack(Items.SHULKER_BOX),
+                "Dump all into slots respects mayPlace");
+        check(ContainerSlots.totalCount(mixedSource) - ContainerSlots.totalCount(intoEmptySlots.sourceSlots())
+                        == ContainerSlots.totalCount(intoEmptySlots.receiverSlots()),
+                "Dump all into empty slots conserves items");
+
+        List<ItemStack> nonEmptySlots = List.of(
+                new ItemStack(Items.COBBLESTONE, 5),
+                new ItemStack(Items.STONE, 50),
+                ItemStack.EMPTY);
+        var topUpSlots = PortableTransfer.planIntoSlots(
+                List.of(new ItemStack(Items.STONE, 20), new ItemStack(Items.DIRT, 4)),
+                nonEmptySlots, 64, stack -> true, true, false, true).orElseThrow();
+        check(topUpSlots.outcome() == Outcome.PARTIAL, "Dump all into slots reports PARTIAL when space runs out");
+        same(topUpSlots.receiverSlots().get(1), new ItemStack(Items.STONE, 64), "Dump all tops up matching stack first");
+        same(topUpSlots.receiverSlots().get(2), new ItemStack(Items.STONE, 6), "Dump all fills remaining empty slot");
+        same(topUpSlots.sourceSlots().get(1), new ItemStack(Items.DIRT, 4), "Dump all leaves items that do not fit");
+        check(ContainerSlots.totalCount(nonEmptySlots) + 24
+                        == ContainerSlots.totalCount(topUpSlots.receiverSlots())
+                        + ContainerSlots.totalCount(topUpSlots.sourceSlots()),
+                "Dump all into non-empty slots conserves items");
+
+        var fullSlots = PortableTransfer.planIntoSlots(
+                List.of(new ItemStack(Items.DIRT, 4)),
+                List.of(new ItemStack(Items.STONE, 64)), 64, stack -> true, true, false, true).orElseThrow();
+        check(fullSlots.outcome() == Outcome.NO_SPACE, "Dump all into full slots reports NO_SPACE");
+    }
+
     private static void invalidSourceRejected() {
         BundleContents overstackedBundle = bundle(new ItemStack(Items.DIAMOND_SWORD, 3));
         check(PortableTransfer.readBundle(overstackedBundle).isEmpty(),
@@ -205,6 +275,18 @@ public final class PortableTransferTest {
                 changedTarget.set(DataComponents.CONTAINER,
                         ItemContainerContents.fromItems(List.of(new ItemStack(Items.STONE, 5))));
                 check(!decoded.target().matches(changedTarget, hasher), "Changed target digest rejected");
+            }
+            for (boolean dumpAll : List.of(false, true)) {
+                var deposit = new PortableDepositRequest(9, 4, 5, 16,
+                        HashedStack.create(carried, hasher), HashedStack.create(target, hasher), true, dumpAll);
+                PortableDepositRequest.STREAM_CODEC.encode(buffer, deposit);
+                var decoded = PortableDepositRequest.STREAM_CODEC.decode(buffer);
+                check(decoded.equals(deposit), "Portable deposit request round trip");
+                check(decoded.carried().matches(carried, hasher) && decoded.target().matches(target, hasher),
+                        "Portable deposit digests match current endpoints");
+                ItemStack changedTarget = target.copy();
+                changedTarget.set(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+                check(!decoded.target().matches(changedTarget, hasher), "Changed deposit target digest rejected");
             }
         } finally {
             buffer.release();

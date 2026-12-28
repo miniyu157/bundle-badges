@@ -66,12 +66,18 @@ public final class PortableTransfer {
     public static Optional<ToBundlePlan> planIntoBundle(List<ItemStack> sourceSlots, BundleContents receiver,
                                                         Fraction maxWeight, boolean ignoreDurability,
                                                         boolean partialFirst) {
+        return planIntoBundle(sourceSlots, receiver, maxWeight, ignoreDurability, partialFirst, false);
+    }
+
+    public static Optional<ToBundlePlan> planIntoBundle(List<ItemStack> sourceSlots, BundleContents receiver,
+                                                        Fraction maxWeight, boolean ignoreDurability,
+                                                        boolean partialFirst, boolean matchAll) {
         if (sourceSlots == null || receiver == null || maxWeight == null) {
             return Optional.empty();
         }
         int[] order = partialFirst ? gatherOrder(sourceSlots) : forwardOrder(sourceSlots.size());
         List<ItemStack> orderedSources = orderedStacks(sourceSlots, order);
-        var planned = BundleGathering.plan(receiver, maxWeight, orderedSources, ignoreDurability);
+        var planned = BundleGathering.plan(receiver, maxWeight, orderedSources, ignoreDurability, matchAll);
         if (planned.isEmpty()) {
             return Optional.empty();
         }
@@ -83,13 +89,20 @@ public final class PortableTransfer {
     public static Optional<ToSlotsPlan> planIntoSlots(List<ItemStack> sourceSlots, List<ItemStack> receiverSlots,
                                                       int receiverMaxStackSize, Predicate<ItemStack> receiverMayPlace,
                                                       boolean ignoreDurability, boolean partialFirst) {
+        return planIntoSlots(sourceSlots, receiverSlots, receiverMaxStackSize, receiverMayPlace, ignoreDurability,
+                partialFirst, false);
+    }
+
+    public static Optional<ToSlotsPlan> planIntoSlots(List<ItemStack> sourceSlots, List<ItemStack> receiverSlots,
+                                                      int receiverMaxStackSize, Predicate<ItemStack> receiverMayPlace,
+                                                      boolean ignoreDurability, boolean partialFirst, boolean matchAll) {
         if (sourceSlots == null || receiverSlots == null || receiverSlots.isEmpty() || receiverMaxStackSize <= 0) {
             return Optional.empty();
         }
         int[] order = partialFirst ? gatherOrder(sourceSlots) : forwardOrder(sourceSlots.size());
         List<ItemStack> orderedSources = orderedStacks(sourceSlots, order);
         var planned = BundleGathering.planSlots(receiverSlots, receiverMaxStackSize, receiverMayPlace, orderedSources,
-                ignoreDurability);
+                ignoreDurability, matchAll);
         if (planned.isEmpty()) {
             return Optional.empty();
         }

@@ -8,6 +8,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class ScreenErrorMessage {
+    static final long DURATION_NANOS = 3_000_000_000L;
+
     private static Screen owner;
     private static Component message;
     private static long expiresAt;
@@ -30,7 +32,12 @@ public final class ScreenErrorMessage {
     public static void show(Component text) {
         owner = Minecraft.getInstance().gui.screen();
         message = text;
-        expiresAt = System.nanoTime() + 3_000_000_000L;
+        expiresAt = System.nanoTime() + DURATION_NANOS;
+    }
+
+    public static void clear() {
+        owner = null;
+        message = null;
     }
 
     private static void draw(Screen screen, GuiGraphicsExtractor graphics) {

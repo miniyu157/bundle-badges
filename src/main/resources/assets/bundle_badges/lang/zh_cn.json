@@ -61,5 +61,9 @@
   "bundle_badges.error.dump_unsupported": "收纳袋放回仅在生存或冒险模式下可用",
   "bundle_badges.error.dump_nothing": "目标容器中没有相符物品",
   "bundle_badges.error.dump_no_space": "目标容器放不下相符物品",
-  "bundle_badges.message.dump_partial": "目标容器空间不足，部分相符物品留在收纳袋中"
+  "bundle_badges.message.dump_partial": "目标容器空间不足，部分相符物品留在收纳袋中",
+  "bundle_badges.confirm.dump_all": "目标容器中没有相符物品，再按一次倾倒所有物品",
+  "bundle_badges.confirm.dump_all_empty": "目标容器为空，再按一次倾倒所有物品",
+  "bundle_badges.error.dump_all_no_space": "目标容器放不下这些物品",
+  "bundle_badges.message.dump_all_partial": "目标容器空间不足，部分物品留在收纳袋中"
 }

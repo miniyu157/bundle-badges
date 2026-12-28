@@ -48,14 +48,26 @@ public final class BundleGathering {
     public static Optional<SlotsPlan> planSlots(List<ItemStack> currentSlots, int maxSlotStackSize,
                                                 Predicate<ItemStack> mayPlace, List<ItemStack> sources,
                                                 boolean ignoreDurability) {
+        return planSlots(currentSlots, maxSlotStackSize, mayPlace, sources, ignoreDurability, false);
+    }
+
+    /**
+     * Moves items out of {@code sources} into {@code currentSlots}, matching existing entries unless {@code matchAll}
+     * is true. Tops up identical stacks before filling empty slots up to {@code maxSlotStackSize}.
+     */
+    public static Optional<SlotsPlan> planSlots(List<ItemStack> currentSlots, int maxSlotStackSize,
+                                                Predicate<ItemStack> mayPlace, List<ItemStack> sources,
+                                                boolean ignoreDurability, boolean matchAll) {
         if (currentSlots == null || currentSlots.isEmpty() || maxSlotStackSize <= 0) {
             return Optional.empty();
         }
         List<ItemStack> slots = new ArrayList<>(currentSlots.stream().map(ItemStack::copy).toList());
         Set<StackKey> matches = new HashSet<>();
-        for (ItemStack stack : slots) {
-            if (!stack.isEmpty()) {
-                matches.add(StackKey.of(stack).forTransfer(ignoreDurability));
+        if (!matchAll) {
+            for (ItemStack stack : slots) {
+                if (!stack.isEmpty()) {
+                    matches.add(StackKey.of(stack).forTransfer(ignoreDurability));
+                }
             }
         }
         List<ItemStack> remaining = new ArrayList<>(sources.size());
@@ -68,7 +80,7 @@ public final class BundleGathering {
             if (rest.isEmpty() || !mayPlace.test(rest)) {
                 continue;
             }
-            if (!matches.contains(StackKey.of(rest).forTransfer(ignoreDurability))) {
+            if (!matchAll && !matches.contains(StackKey.of(rest).forTransfer(ignoreDurability))) {
                 continue;
             }
             matched = true;
@@ -134,6 +146,15 @@ public final class BundleGathering {
      */
     public static Optional<Plan> plan(BundleContents current, Fraction maxWeight, List<ItemStack> sources,
                                       boolean ignoreDurability) {
+        return plan(current, maxWeight, sources, ignoreDurability, false);
+    }
+
+    /**
+     * Moves items out of {@code sources} into the bundle, matching existing entries unless {@code matchAll} is true,
+     * until the bundle reaches {@code maxWeight}. Returns empty when current or resulting contents have no valid weight.
+     */
+    public static Optional<Plan> plan(BundleContents current, Fraction maxWeight, List<ItemStack> sources,
+                                      boolean ignoreDurability, boolean matchAll) {
         Fraction used = current.weight().result().orElse(null);
         if (used == null) {
             return Optional.empty();
@@ -145,7 +166,9 @@ public final class BundleGathering {
             ItemStack stack = template.create();
             if (!stack.isEmpty()) {
                 StackKey key = StackKey.of(stack);
-                matches.add(key.forTransfer(ignoreDurability));
+                if (!matchAll) {
+                    matches.add(key.forTransfer(ignoreDurability));
+                }
                 add(groups, mergeable, key, stack, stack.getCount());
             }
         }
@@ -161,7 +184,7 @@ public final class BundleGathering {
                 continue;
             }
             StackKey key = StackKey.of(rest);
-            if (!matches.contains(key.forTransfer(ignoreDurability))) {
+            if (!matchAll && !matches.contains(key.forTransfer(ignoreDurability))) {
                 continue;
             }
             Fraction unit = BundleStacks.unitWeight(rest);
@@ -186,8 +209,12 @@ public final class BundleGathering {
         for (Group group : groups) {
             BundleStacks.addInStacks(entries, group.prototype, group.count);
         }
+        BundleContents result = new BundleContents(List.copyOf(entries));
+        if (result.weight().error().isPresent()) {
+            return Optional.empty();
+        }
         Outcome outcome = leftBehind ? Outcome.FILLED : Outcome.GATHERED;
-        return Optional.of(new Plan(outcome, new BundleContents(List.copyOf(entries)), List.copyOf(remaining)));
+        return Optional.of(new Plan(outcome, result, List.copyOf(remaining)));
     }
 
     private static void add(List<Group> groups, Map<StackKey, Group> mergeable, StackKey key, ItemStack stack, int count) {

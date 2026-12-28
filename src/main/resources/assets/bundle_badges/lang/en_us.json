@@ -61,5 +61,9 @@
   "bundle_badges.error.dump_unsupported": "Depositing from bundles is only available in Survival or Adventure mode.",
   "bundle_badges.error.dump_nothing": "The destination has no matching items.",
   "bundle_badges.error.dump_no_space": "The destination has no space for the matching items.",
-  "bundle_badges.message.dump_partial": "Target container is full; some matching items stayed in the bundle."
+  "bundle_badges.message.dump_partial": "Target container is full; some matching items stayed in the bundle.",
+  "bundle_badges.confirm.dump_all": "No matching items in destination; press again to dump all items.",
+  "bundle_badges.confirm.dump_all_empty": "Destination is empty; press again to dump all items.",
+  "bundle_badges.error.dump_all_no_space": "The destination has no space for these items.",
+  "bundle_badges.message.dump_all_partial": "Target container is full; some items stayed in the bundle."
 }
