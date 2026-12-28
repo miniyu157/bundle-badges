@@ -12,10 +12,10 @@ Think of a badge as a tiny item frame on your bundle or shulker box. Put a picka
 - **Item Badges** (`Left Alt + Right-click`): Attach retrievable item badges to bundles and shulker boxes to tell them apart at a glance.
 - **Bundle Sorting** (`R`): Hover over or carry a bundle in an inventory screen to reorder its contents in Creative inventory order.
 - **Gather & Deposit** (`G` / `Shift + G`): In an inventory screen, hover over a bundle to gather matching items from the container it's in, or carry it to gather from the container or another bundle under your cursor. `Shift + G` deposits items back.
-- **Enhanced Tooltips**: Show enchantment levels, potion effects, and durations for the selected item in a bundle preview.
+- **Enhanced Tooltips**: Show enchantments, potion effects, fireworks, music discs, maps, and more for the selected item in a bundle preview.
 - **Weight Hints**: Highlight high-weight items in amber or red and show the selected stack's weight per item and capacity share.
 
-All features are on by default and can be toggled independently in **Mod Menu**. Shortcuts can be rebound in the vanilla Key Binds screen.
+All features are on by default and can be toggled or rebound in **Mod Menu** (or the vanilla Key Binds screen).
 
 > See the [Chinese README](https://github.com/miniyu157/bundle-badges/blob/main/README.md) for details on badge restrictions, transfer rules, and locked slots. 𐔌՞. .՞𐦯
 
@@ -34,11 +34,18 @@ Bundle Badges requires **Fabric Loader 0.20.1+** and **Fabric API**. Choose the 
 
 ## ❖ Mod compatibility
 
-- **Mod Menu**: Optional in-game settings screen.
-- **Metal Bundles**: All features are supported. Weight hints use each bundle's actual capacity.
-- **Traveler's Backpack**: Gather from and deposit into backpack storage.
-- **Inventory Profiles Next**: Transfers skip locked slots. You can use the same sort key for both mods. Sorting a bundle won't sort your whole inventory.
+Install **Mod Menu** if you want an in-game settings screen.
+
+**Extended container support**
+
 - **Easy Shulker Boxes**: Sorting, gathering, depositing, and enhanced tooltips also work on shulker boxes and ender chests (weight hints stay bundle-only).
+- **Metal Bundles**: All features are supported. Weight hints use each bundle's actual capacity.
+
+**Works alongside**
+
+- **Inventory Profiles Next**: Transfers skip locked slots. Shares the default `R` sort key without conflict, so sorting a bundle won't sort your inventory.
+- **Traveler's Backpack**: Gather from and deposit into backpack storage (skipping unsortable slots).
+- **Artifacts**: Enhanced tooltips also show ability descriptions for artifacts.
 
 > **Retrieve your badges before uninstalling** or you may lose the items you used as badges. (｡•̀ᴗ-)✧
 
