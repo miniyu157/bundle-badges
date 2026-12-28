@@ -303,10 +303,10 @@ public final class BadgeConfigScreen extends ConfigScreen {
     private static Component enhancementsTooltipComponent() {
         var text = Component.translatable("bundle_badges.config.section.enhancements.tooltip.title")
                 .withStyle(ChatFormatting.WHITE);
-        text.append("\n\n").append(modCompatibilityEntry("Metal Bundles", "metalbundles",
-                "bundle_badges.config.section.enhancements.tooltip.metal_bundles"));
         text.append("\n\n").append(modCompatibilityEntry("Easy Shulker Boxes", "easyshulkerboxes",
                 "bundle_badges.config.section.enhancements.tooltip.easy_shulker_boxes"));
+        text.append("\n\n").append(modCompatibilityEntry("Metal Bundles", "metalbundles",
+                "bundle_badges.config.section.enhancements.tooltip.metal_bundles"));
         return text;
     }
 
