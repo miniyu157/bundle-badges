@@ -34,6 +34,8 @@ public final class BadgeConfigScreen extends ConfigScreen {
     private static final BuildInfo BUILD = BuildInfo.load();
     private StringWidget versionLabel;
     private List<FormattedCharSequence> versionTooltip;
+    private CompactHeaderWidget badgesHeader;
+    private List<FormattedCharSequence> badgesTooltip;
     private CompactHeaderWidget enhancementsHeader;
     private List<FormattedCharSequence> enhancementsTooltip;
 
@@ -66,6 +68,9 @@ public final class BadgeConfigScreen extends ConfigScreen {
     @Override
     //? if >=26.4 {
     public void extractRenderState(GuiGraphicsExtractor graphics) {
+        if (badgesHeader != null) {
+            badgesHeader.resetRendered();
+        }
         if (enhancementsHeader != null) {
             enhancementsHeader.resetRendered();
         }
@@ -74,6 +79,9 @@ public final class BadgeConfigScreen extends ConfigScreen {
         int mouseY = graphics.mouseY();
     //? } else {
     /*public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        if (badgesHeader != null) {
+            badgesHeader.resetRendered();
+        }
         if (enhancementsHeader != null) {
             enhancementsHeader.resetRendered();
         }
@@ -81,10 +89,13 @@ public final class BadgeConfigScreen extends ConfigScreen {
     *///? }
         if (versionLabel.isHovered()) {
             graphics.setTooltipForNextFrame(font, versionTooltip, mouseX, mouseY);
-        } else if (enhancementsHeader != null && enhancementsTooltip != null
-                && optionsList.isMouseOver(mouseX, mouseY)
-                && enhancementsHeader.isLabelHovered(mouseX, mouseY)) {
-            graphics.setTooltipForNextFrame(font, enhancementsTooltip, mouseX, mouseY);
+        } else if (optionsList.isMouseOver(mouseX, mouseY)) {
+            if (badgesHeader != null && badgesTooltip != null && badgesHeader.isLabelHovered(mouseX, mouseY)) {
+                graphics.setTooltipForNextFrame(font, badgesTooltip, mouseX, mouseY);
+            } else if (enhancementsHeader != null && enhancementsTooltip != null
+                    && enhancementsHeader.isLabelHovered(mouseX, mouseY)) {
+                graphics.setTooltipForNextFrame(font, enhancementsTooltip, mouseX, mouseY);
+            }
         }
     }
 
@@ -97,7 +108,9 @@ public final class BadgeConfigScreen extends ConfigScreen {
 
     @Override
     protected void addOptions() {
-        addSectionHeader(Component.translatable("bundle_badges.config.section.badges"));
+        badgesHeader = new CompactHeaderWidget(310,
+                Component.translatable("bundle_badges.config.section.badges"), font, INFO_ICON);
+        optionsList.addCompactHeader(badgesHeader);
 
         Component badgesName = Component.translatable("bundle_badges.config.badges");
         badgeToggle = CycleButton.onOffBuilder(ClientConfig.badgesEnabled())
@@ -120,7 +133,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
         enhancementsHeader = new CompactHeaderWidget(310,
                 Component.translatable("bundle_badges.config.section.enhancements"), font, INFO_ICON);
         optionsList.addCompactHeader(enhancementsHeader);
-        updateEnhancementsTooltip();
+        updateSectionTooltips();
 
         Component sortingName = Component.translatable("bundle_badges.config.bundle_sorting");
         sortToggle = CycleButton.onOffBuilder(ClientConfig.bundleSortingEnabled())
@@ -209,12 +222,21 @@ public final class BadgeConfigScreen extends ConfigScreen {
         if (guideWidget != null) {
             guideWidget.setMessage(guideMessage());
         }
-        updateEnhancementsTooltip();
+        updateSectionTooltips();
     }
 
-    private void updateEnhancementsTooltip() {
+    private void updateSectionTooltips() {
         int maxWidth = Math.min(220, Math.max(140, width - 24));
+        badgesTooltip = font.split(badgesTooltipComponent(), maxWidth);
         enhancementsTooltip = font.split(enhancementsTooltipComponent(), maxWidth);
+    }
+
+    private static Component badgesTooltipComponent() {
+        return Component.translatable("bundle_badges.config.section.enhancements.tooltip.title")
+                .withStyle(ChatFormatting.WHITE)
+                .append("\n\n")
+                .append(modCompatibilityEntry("Metal Bundles", "metalbundles",
+                        "bundle_badges.config.section.badges.tooltip.metal_bundles"));
     }
 
     private static Component enhancementsTooltipComponent() {
@@ -285,10 +307,6 @@ public final class BadgeConfigScreen extends ConfigScreen {
                     || !ClientConfig.bundleGatheringEnabled() || !ClientConfig.selectedItemDetailsEnabled()
                     || !ClientConfig.bundleWeightHintsEnabled() || !ClientConfig.ignoreDurability();
         }
-    }
-
-    private void addSectionHeader(Component message) {
-        optionsList.addCompactHeader(new CompactHeaderWidget(310, message, font, null));
     }
 
     private static final class TallOptionsList extends OptionsList {
