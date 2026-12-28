@@ -7,13 +7,11 @@ on:
       - '**'
       - '!**/*.md'
       - '!docs/**'
-      - 'docs/releases/**'
   pull_request:
     paths:
       - '**'
       - '!**/*.md'
       - '!docs/**'
-      - 'docs/releases/**'
   workflow_dispatch:
 
 permissions:

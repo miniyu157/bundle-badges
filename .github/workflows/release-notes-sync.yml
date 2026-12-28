@@ -1,0 +1,217 @@
+name: Sync Release Notes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/releases/v*.md'
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: "Comma-separated tags (e.g. v0.7.1,v0.7.2) or 'all' to sync every published release"
+        required: false
+        default: 'all'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-notes-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync GitHub Release and Modrinth changelogs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Update published release notes
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MODRINTH_PAT: ${{ secrets.MODRINTH_PAT }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          INPUT_TAGS: ${{ inputs.tags }}
+        run: |
+          set -euo pipefail
+
+          test -n "${MODRINTH_PAT}" || { echo "Missing MODRINTH_PAT secret" >&2; exit 1; }
+          project_id=$(sed -n 's/^modrinth_project_id=//p' gradle.properties | tr -d '[:space:]')
+          test -n "${project_id}" || { echo "Missing modrinth_project_id in gradle.properties" >&2; exit 1; }
+
+          user_agent="miniyu157/bundle-badges (github-actions)"
+          zero_sha="0000000000000000000000000000000000000000"
+
+          declare -a raw_files=()
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            trimmed=$(printf '%s' "${INPUT_TAGS}" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            if [[ -z "${trimmed}" || "${trimmed}" == "all" ]]; then
+              shopt -s nullglob
+              raw_files=(docs/releases/v*.md)
+              shopt -u nullglob
+            else
+              tokens=$(printf '%s' "${trimmed}" | tr ', \t\n' '\n')
+              while IFS= read -r token; do
+                [[ -z "${token}" ]] && continue
+                tag="v${token#v}"
+                file="docs/releases/${tag}.md"
+                if [[ ! -f "${file}" ]]; then
+                  echo "Missing release notes file: ${file}" >&2
+                  exit 1
+                fi
+                raw_files+=("${file}")
+              done <<< "${tokens}"
+            fi
+          else
+            if [[ -z "${BEFORE_SHA}" || "${BEFORE_SHA}" == "${zero_sha}" ]] || ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+              mapfile -t raw_files < <(git diff-tree --no-commit-id --name-only -r --diff-filter=AM "${HEAD_SHA}" -- 'docs/releases/v*.md')
+            else
+              mapfile -t raw_files < <(git diff --name-only --diff-filter=AM "${BEFORE_SHA}" "${HEAD_SHA}" -- 'docs/releases/v*.md')
+            fi
+          fi
+
+          declare -a files=()
+          if (( ${#raw_files[@]} > 0 )); then
+            mapfile -t files < <(printf '%s\n' "${raw_files[@]}" | sed '/^$/d' | sort -uV)
+          fi
+
+          if (( ${#files[@]} == 0 )); then
+            echo "No release note files to sync."
+            echo "No release note files to sync." >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          for file in "${files[@]}"; do
+            if [[ ! -s "${file}" ]]; then
+              echo "Missing or empty release notes file: ${file}" >&2
+              exit 1
+            fi
+          done
+
+          tmp_dir=$(mktemp -d)
+          trap 'rm -rf "${tmp_dir}"' EXIT
+
+          mr_versions="${tmp_dir}/modrinth-versions.json"
+          mr_code=$(curl -sS -o "${mr_versions}" -w '%{http_code}' \
+            "https://api.modrinth.com/v2/project/${project_id}/version" \
+            -H "Authorization: ${MODRINTH_PAT}" \
+            -H "User-Agent: ${user_agent}")
+          if [[ "${mr_code}" != "200" ]]; then
+            echo "Failed to fetch Modrinth versions (HTTP ${mr_code}):" >&2
+            cat "${mr_versions}" >&2
+            exit 1
+          fi
+
+          {
+            echo "### Release Notes Sync"
+            echo ""
+            echo "| Tag | GitHub Release | Modrinth |"
+            echo "| --- | --- | --- |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          join_by_comma() {
+            local out=""
+            local item
+            for item in "$@"; do
+              out+="${out:+, }${item}"
+            done
+            printf '%s' "${out}"
+          }
+
+          for file in "${files[@]}"; do
+            tag=$(basename "${file}" .md)
+            ver="${tag#v}"
+
+            # GitHub Release
+            gh_resp="${tmp_dir}/gh-release.json"
+            gh_code=$(curl -sS -o "${gh_resp}" -w '%{http_code}' \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" \
+              -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28")
+            if [[ "${gh_code}" == "404" ]]; then
+              gh_result="skipped (not published)"
+            elif [[ "${gh_code}" != "200" ]]; then
+              echo "Failed to fetch GitHub Release ${tag} (HTTP ${gh_code}):" >&2
+              cat "${gh_resp}" >&2
+              exit 1
+            else
+              gh_same=$(jq -rn --rawfile local "${file}" --slurpfile remote "${gh_resp}" \
+                '($remote[0].body // "" | gsub("\r\n"; "\n")) == ($local | gsub("\r\n"; "\n"))')
+              if [[ "${gh_same}" == "true" ]]; then
+                gh_result="unchanged"
+              else
+                release_id=$(jq -r '.id' "${gh_resp}")
+                gh_patch_resp="${tmp_dir}/gh-patch.json"
+                gh_patch_code=$(jq -Rs '{body: .}' "${file}" | curl -sS -o "${gh_patch_resp}" -w '%{http_code}' -X PATCH \
+                  "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/${release_id}" \
+                  -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+                  -H "Accept: application/vnd.github+json" \
+                  -H "X-GitHub-Api-Version: 2022-11-28" \
+                  -H "Content-Type: application/json" \
+                  --data-binary @-)
+                if [[ "${gh_patch_code}" != "200" ]]; then
+                  echo "Failed to update GitHub Release ${tag} (HTTP ${gh_patch_code}):" >&2
+                  cat "${gh_patch_resp}" >&2
+                  exit 1
+                fi
+                gh_result="updated"
+              fi
+            fi
+
+            # Modrinth versions
+            mapfile -t mr_matches < <(jq -r \
+              --arg ver "${ver}" \
+              --rawfile local "${file}" \
+              '[.[] | select(.version_number == $ver or (.version_number | startswith($ver + "+")))]
+               | sort_by(.version_number)
+               | .[]
+               | [
+                   .id,
+                   .version_number,
+                   (if ((.changelog // "" | gsub("\r\n"; "\n")) == ($local | gsub("\r\n"; "\n"))) then "same" else "diff" end)
+                 ]
+               | @tsv' "${mr_versions}")
+
+            if (( ${#mr_matches[@]} == 0 )); then
+              mr_result="skipped (not published)"
+            else
+              declare -a mr_updated=()
+              declare -a mr_unchanged=()
+              for row in "${mr_matches[@]}"; do
+                IFS=$'\t' read -r mr_id mr_ver mr_state <<< "${row}"
+                if [[ "${mr_state}" == "diff" ]]; then
+                  mr_patch_resp="${tmp_dir}/mr-patch.json"
+                  mr_patch_code=$(jq -Rs '{changelog: .}' "${file}" | curl -sS -o "${mr_patch_resp}" -w '%{http_code}' -X PATCH \
+                    "https://api.modrinth.com/v2/version/${mr_id}" \
+                    -H "Authorization: ${MODRINTH_PAT}" \
+                    -H "Content-Type: application/json" \
+                    -H "User-Agent: ${user_agent}" \
+                    --data-binary @-)
+                  if [[ "${mr_patch_code}" != "200" && "${mr_patch_code}" != "204" ]]; then
+                    echo "Failed to update Modrinth version ${mr_ver} (${mr_id}) (HTTP ${mr_patch_code}):" >&2
+                    cat "${mr_patch_resp}" >&2
+                    exit 1
+                  fi
+                  mr_updated+=("${mr_ver}")
+                else
+                  mr_unchanged+=("${mr_ver}")
+                fi
+              done
+
+              if (( ${#mr_updated[@]} > 0 && ${#mr_unchanged[@]} > 0 )); then
+                mr_result="updated ($(join_by_comma "${mr_updated[@]}")); unchanged (${#mr_unchanged[@]})"
+              elif (( ${#mr_updated[@]} > 0 )); then
+                mr_result="updated ($(join_by_comma "${mr_updated[@]}"))"
+              else
+                mr_result="unchanged (${#mr_unchanged[@]})"
+              fi
+            fi
+
+            echo "${tag}: GitHub=${gh_result} | Modrinth=${mr_result}"
+            echo "| ${tag} | ${gh_result} | ${mr_result} |" >> "${GITHUB_STEP_SUMMARY}"
+          done
