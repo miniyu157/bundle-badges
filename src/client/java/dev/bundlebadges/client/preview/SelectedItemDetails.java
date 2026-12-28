@@ -1,5 +1,6 @@
 package dev.bundlebadges.client.preview;
 
+import dev.bundlebadges.client.compat.ArtifactsCompat;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.component.DataComponents;
@@ -56,6 +57,7 @@ public final class SelectedItemDetails {
             stack.addToTooltip(DataComponents.ENCHANTMENTS, context, display, lines::add, TooltipFlag.NORMAL);
         }
         stack.addToTooltip(DataComponents.OMINOUS_BOTTLE_AMPLIFIER, context, display, lines::add, TooltipFlag.NORMAL);
+        ArtifactsCompat.appendAbilityDescriptions(stack, context, display, lines::add);
         return List.copyOf(lines);
     }
 
