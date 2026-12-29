@@ -19,22 +19,7 @@ All features are on by default and can be toggled or rebound in **Mod Menu** (or
 
 > See the [Chinese README](https://github.com/miniyu157/bundle-badges/blob/main/README.md) for details on badge restrictions, transfer rules, and locked slots. 𐔌՞. .՞𐦯
 
-## ୨ৎ Installation
-
-Bundle Badges requires **Fabric Loader 0.20.1+** and **Fabric API**. Choose the file for your Minecraft version.
-
-| Minecraft | Minimum Fabric API version |
-| --- | --- |
-| 26.4 | `0.169.3+26.4` |
-| 26.3 | `0.166.2+26.3` |
-| 26.2 | `0.161.2+26.2` |
-
-- **Singleplayer:** Install on the client.
-- **Multiplayer:** Badges, Quick Sort, and Gather & Deposit require the mod on both the client and the server. Client-only features work on any server.
-
 ## ❖ Mod compatibility
-
-Install **Mod Menu** if you want an in-game settings screen.
 
 **Recommended companions**
 
@@ -70,6 +55,19 @@ Install **Mod Menu** if you want an in-game settings screen.
 
 - **Will you add other languages, or can I fix/contribute translations?**  
   Yes! I write the Simplified Chinese text myself and use AI to help translate and polish the English version. If anything reads awkwardly, or you'd like to add your own language, feedback and translation PRs are always welcome.
+
+## ୨ৎ Installation
+
+Bundle Badges requires **Fabric Loader 0.20.1+** and **Fabric API**. Choose the file for your Minecraft version.
+
+| Minecraft | Minimum Fabric API version |
+| --- | --- |
+| 26.4 | `0.169.3+26.4` |
+| 26.3 | `0.166.2+26.3` |
+| 26.2 | `0.161.2+26.2` |
+
+- **Singleplayer:** Install on the client.
+- **Multiplayer:** Badges, Quick Sort, and Gather & Deposit require the mod on both the client and the server. Client-only features work on any server.
 
 ## ｡˚ Contributing & Feedback
 
