@@ -10,10 +10,10 @@ Think of a badge as a tiny item frame on your bundle or shulker box. Put a picka
 ## ₊˚⊹ Features
 
 - **Item Badges** (`Left Alt + Right-click`): Attach retrievable item badges to bundles and shulker boxes to tell them apart at a glance.
-- **Bundle Sorting** (`R`): Hover over or carry a bundle in an inventory screen to reorder its contents in Creative inventory order.
-- **Gather & Deposit** (`G` / `Shift + G`): In an inventory screen, hover over a bundle to gather matching items from the container it's in, or carry it to gather from the container or another bundle under your cursor. `Shift + G` deposits items back.
-- **Enhanced Tooltips**: Show enchantments, potion effects, fireworks, music discs, maps, and more for the selected item in a bundle preview.
-- **Weight Hints**: Highlight high-weight items in amber or red and show the selected stack's weight per item and capacity share.
+- **Quick Sort** (`R`): Hover over or carry a bundle to reorder its contents in Creative inventory order.
+- **Gather & Deposit** (`G` / `Shift + G`): Gather matching items from a container into your bundle, or deposit them back. You can also carry a bundle over another one to transfer directly. if nothing there matches, press `Shift + G` again to dump everything in.
+- **Better Hover Previews** *(client-only)*: See enchantments, potion effects, fireworks, music discs, maps, and more for the selected item in a bundle preview, not just a name like "Enchanted Book" or "Music Disc".
+- **Weight Hints** *(client-only)*: An egg or ender pearl takes up as much bundle space as four regular items, and a single tool fills a vanilla bundle alone. Items like these are highlighted in amber or red, and selecting one shows exactly how much space it takes.
 
 All features are on by default and can be toggled or rebound in **Mod Menu** (or the vanilla Key Binds screen).
 
@@ -30,34 +30,35 @@ Bundle Badges requires **Fabric Loader 0.20.1+** and **Fabric API**. Choose the 
 | 26.2 | `0.161.2+26.2` |
 
 - **Singleplayer:** Install on the client.
-- **Multiplayer:** Badges, sorting, and transfers require the mod on both the client and the server. Bundle tooltips and weight hints work with just the client mod.
+- **Multiplayer:** Badges, Quick Sort, and Gather & Deposit require the mod on both the client and the server. Client-only features work on any server.
 
 ## ❖ Mod compatibility
 
 Install **Mod Menu** if you want an in-game settings screen.
 
-**Extended container support**
+**Recommended companions**
 
-- **Easy Shulker Boxes**: Sorting, gathering, depositing, and enhanced tooltips also work on shulker boxes and ender chests (weight hints stay bundle-only).
-- **Metal Bundles**: All features are supported. Weight hints use each bundle's actual capacity.
+- **Bundle Upgrade**: Makes it easier to pick and move items inside bundles. Like Bundle Badges, it adds no new items or extra capacity, and the two don't overlap, so they pair well.
+- **Easy Shulker Boxes**: Lets you use shulker boxes and ender chests without placing them, but sorting them or moving matching items in bulk still means putting the box down. Bundle Badges brings Quick Sort, Gather & Deposit, and Better Hover Previews to them, so you rarely need to place one at all.
 
 **Works alongside**
 
-- **Inventory Profiles Next**: Transfers skip locked slots. Shares the default `R` sort key without conflict, so sorting a bundle won't sort your inventory.
+- **Inventory Profiles Next**: IPN doesn't sort inside bundles, which is what Quick Sort was made for. Both use `R` by default without conflict (sorting a bundle won't sort your inventory), and Gather & Deposit skips locked slots.
+- **Metal Bundles**: Every tier is supported, with gathering and weight hints based on each bundle's actual capacity.
 - **Traveler's Backpack**: Gather from and deposit into backpack storage (skipping unsortable slots).
-- **Artifacts**: Enhanced tooltips also show ability descriptions for artifacts.
+- **Artifacts**: Shows artifact ability descriptions in hover previews.
 
 > **Retrieve your badges before uninstalling** or you may lose the items you used as badges. (｡•̀ᴗ-)✧
 
 ## ✦ FAQ
 
 - **Can I include this in my modpack?**  
-  Yes! No need to ask or credit separately—just keep the MIT License intact.
+  Yes! No need to ask or credit separately, just keep the MIT License intact.
 - **Will you support more Minecraft versions (or Forge / NeoForge)?**  
   It's just me working on this, so I'm focusing on Fabric 26.2–26.4 for now. If there's enough demand for another version or loader, I might look into it.
 - **Why can't I use a shulker box or a filled bundle as a badge?**  
   Only empty items that are allowed inside another container can be used as badges (so an empty bundle works, while shulker boxes and non-empty containers don't).
-- **The Modrinth disclosure mentions AI—how is the quality?**  
+- **The Modrinth disclosure mentions AI. How is the quality?**  
   Core mechanics, edge cases (like preventing item loss), and multiplayer sync have all been reviewed and tested in-game. That includes small details for developers:
 
   <details>
