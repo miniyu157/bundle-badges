@@ -88,10 +88,12 @@ publishMods {
             minecraftVersions.add(minecraft)
             requires('fabric-api')
             optional('modmenu')
+            optional('bundle-upgrade')
+            optional('easy-shulker-boxes')
+            optional('inventory-profiles-next')
             optional('metal-bundles')
             optional('travelersbackpack')
-            optional('inventory-profiles-next')
-            optional('easy-shulker-boxes')
+            optional('artifacts')
         }
     }
 }
