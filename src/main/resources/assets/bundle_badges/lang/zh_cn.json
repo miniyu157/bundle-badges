@@ -22,6 +22,8 @@
   "bundle_badges.config.badges.description": "允许为收纳袋和原版潜影盒贴上可取回的物品角标。\n\n关闭后已有角标仍会显示，不会丢失。但无法设置或替换角标，仅能空手按住 §b修饰键§f + 右键取回",
   "bundle_badges.config.modifier_key": "修饰键",
   "bundle_badges.config.modifier_key.description": "左键: 进入监听\n右键: 恢复默认的按键\n§e修饰键仅支持键盘",
+  "bundle_badges.config.world_shulker_badges": "世界内的潜影盒角标",
+  "bundle_badges.config.world_shulker_badges.description": "为已放置潜影盒渲染精美的角标，还可以自由交互它们",
   "bundle_badges.config.guide": "手持物品 + §b%s§r + 右键: 贴附/替换\n空手: 取回",
   "bundle_badges.config.section.enhancements": "收纳袋增强功能",
   "bundle_badges.config.section.enhancements.tooltip.title": "可选模组联动",

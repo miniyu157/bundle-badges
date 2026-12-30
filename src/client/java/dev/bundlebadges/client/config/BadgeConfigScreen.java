@@ -43,6 +43,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
 
     private TallOptionsList optionsList;
     private CycleButton<Boolean> badgeToggle;
+    private CycleButton<Boolean> worldShulkerBadgesToggle;
     private CycleButton<Boolean> sortToggle;
     private CycleButton<Boolean> gatherToggle;
     private CycleButton<Boolean> detailsToggle;
@@ -128,6 +129,16 @@ public final class BadgeConfigScreen extends ConfigScreen {
                 .tooltip(Tooltip.create(Component.translatable("bundle_badges.config.modifier_key.description")))
                 .build();
         optionsList.addSmall(badgeToggle, modifierKeyButton);
+
+        Component worldShulkerBadgesName = Component.translatable("bundle_badges.config.world_shulker_badges");
+        worldShulkerBadgesToggle = CycleButton.onOffBuilder(ClientConfig.worldShulkerBadgesEnabled())
+                .withTooltip(value -> Tooltip.create(
+                        Component.translatable("bundle_badges.config.world_shulker_badges.description")))
+                .create(0, 0, 310, 20, worldShulkerBadgesName, (button, enabled) -> {
+                    ClientConfig.setWorldShulkerBadgesEnabled(enabled);
+                    updateResetButton();
+                });
+        optionsList.addBig(worldShulkerBadgesToggle);
 
         guideWidget = new GuideWidget(310, 36, font);
         optionsList.addGuide(guideWidget);
@@ -357,6 +368,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
 
     private void resetDefaults() {
         ClientConfig.setBadgesEnabled(true);
+        ClientConfig.setWorldShulkerBadgesEnabled(true);
         ClientConfig.setBundleSortingEnabled(true);
         ClientConfig.setBundleGatheringEnabled(true);
         ClientConfig.setIgnoreDurability(true);
@@ -369,6 +381,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
         options.save();
         listeningKey = null;
         badgeToggle.setValue(true);
+        worldShulkerBadgesToggle.setValue(true);
         sortToggle.setValue(true);
         gatherToggle.setValue(true);
         detailsToggle.setValue(true);
@@ -378,7 +391,8 @@ public final class BadgeConfigScreen extends ConfigScreen {
 
     private void updateResetButton() {
         if (resetButton != null) {
-            resetButton.active = !ClientConfig.badgesEnabled() || !ClientConfig.bundleSortingEnabled()
+            resetButton.active = !ClientConfig.badgesEnabled() || !ClientConfig.worldShulkerBadgesEnabled()
+                    || !ClientConfig.bundleSortingEnabled()
                     || !ClientConfig.bundleGatheringEnabled() || !ClientConfig.selectedItemDetailsEnabled()
                     || !ClientConfig.bundleWeightHintsEnabled() || !ClientConfig.ignoreDurability()
                     || !KeyBindings.EDIT_BADGE.isDefault() || !KeyBindings.SORT_BUNDLE.isDefault()

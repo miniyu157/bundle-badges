@@ -38,7 +38,8 @@ public final class WorldBadgeInput {
     }
 
     public static InteractionResult onUseItemOn(LocalPlayer player, InteractionHand hand, BlockHitResult hitResult) {
-        if (hand != InteractionHand.MAIN_HAND || !BadgeInput.isModifierDown()) {
+        if (!ClientConfig.worldShulkerBadgesEnabled() || hand != InteractionHand.MAIN_HAND
+                || !BadgeInput.isModifierDown()) {
             return null;
         }
         Minecraft client = Minecraft.getInstance();

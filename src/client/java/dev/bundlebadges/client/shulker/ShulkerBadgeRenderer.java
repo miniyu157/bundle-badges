@@ -7,6 +7,7 @@ import dev.bundlebadges.badge.BadgeTarget;
 import dev.bundlebadges.badge.ShulkerBadgeAccess;
 import dev.bundlebadges.badge.ShulkerBadgePlacement;
 import dev.bundlebadges.client.compat.EmfCompat;
+import dev.bundlebadges.client.config.ClientConfig;
 import dev.bundlebadges.client.platform.ClientPlatform;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.ShulkerBoxRenderer;
@@ -36,7 +37,8 @@ public final class ShulkerBadgeRenderer {
                                ItemModelResolver itemModelResolver) {
         var access = (ShulkerBadgeRenderStateAccess) renderState;
         access.bundleBadges$clearBadge();
-        if (itemModelResolver == null || !BadgeTarget.isVanillaShulkerBlock(blockEntity.getBlockState().getBlock())) {
+        if (!ClientConfig.worldShulkerBadgesEnabled() || itemModelResolver == null
+                || !BadgeTarget.isVanillaShulkerBlock(blockEntity.getBlockState().getBlock())) {
             return;
         }
         ItemStackTemplate badge = blockEntity.components().get(BadgeData.COMPONENT);

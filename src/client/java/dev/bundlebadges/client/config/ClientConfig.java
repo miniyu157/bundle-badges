@@ -18,6 +18,7 @@ import java.nio.file.Path;
 public final class ClientConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static boolean badges = true;
+    private static boolean worldShulkerBadges = true;
     private static boolean bundleSorting = true;
     private static boolean bundleGathering = true;
     private static boolean ignoreDurability = true;
@@ -42,6 +43,7 @@ public final class ClientConfig {
             }
             JsonObject config = root.getAsJsonObject();
             badges = readBoolean(config, "badges");
+            worldShulkerBadges = readBoolean(config, "worldShulkerBadges");
             bundleSorting = readBoolean(config, "bundleSorting");
             bundleGathering = readBoolean(config, "bundleGathering");
             ignoreDurability = readBoolean(config, "ignoreDurability");
@@ -58,6 +60,7 @@ public final class ClientConfig {
 
     private static void resetToDefaults() {
         badges = true;
+        worldShulkerBadges = true;
         bundleSorting = true;
         bundleGathering = true;
         ignoreDurability = true;
@@ -82,6 +85,15 @@ public final class ClientConfig {
 
     public static void setBadgesEnabled(boolean enabled) {
         badges = enabled;
+        save();
+    }
+
+    public static boolean worldShulkerBadgesEnabled() {
+        return worldShulkerBadges;
+    }
+
+    public static void setWorldShulkerBadgesEnabled(boolean enabled) {
+        worldShulkerBadges = enabled;
         save();
     }
 
@@ -144,6 +156,7 @@ public final class ClientConfig {
         }
         JsonObject config = new JsonObject();
         config.addProperty("badges", badges);
+        config.addProperty("worldShulkerBadges", worldShulkerBadges);
         config.addProperty("bundleSorting", bundleSorting);
         config.addProperty("bundleGathering", bundleGathering);
         config.addProperty("ignoreDurability", ignoreDurability);
