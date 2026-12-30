@@ -6,8 +6,10 @@ import dev.bundlebadges.badge.BadgeData;
 import dev.bundlebadges.badge.BadgeTarget;
 import dev.bundlebadges.badge.ShulkerBadgeAccess;
 import dev.bundlebadges.badge.ShulkerBadgePlacement;
+import dev.bundlebadges.client.compat.EmfCompat;
 import dev.bundlebadges.client.platform.ClientPlatform;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.ShulkerBoxRenderer;
 import net.minecraft.client.renderer.blockentity.state.ShulkerBoxRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -21,6 +23,7 @@ import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.phys.AABB;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 public final class ShulkerBadgeRenderer {
@@ -68,7 +71,8 @@ public final class ShulkerBadgeRenderer {
         access.bundleBadges$setBadge(face, facing, light, jitter.tiltDegrees(), jitter.offsetX(), jitter.offsetY());
     }
 
-    public static void submit(ShulkerBoxRenderState renderState, PoseStack poseStack, SubmitNodeCollector collector) {
+    public static void submit(ShulkerBoxRenderer renderer, ShulkerBoxRenderState renderState,
+                              PoseStack poseStack, SubmitNodeCollector collector) {
         var access = (ShulkerBadgeRenderStateAccess) renderState;
         if (!access.bundleBadges$hasBadge() || access.bundleBadges$badgeItem().isEmpty()) {
             return;
@@ -82,11 +86,17 @@ public final class ShulkerBadgeRenderer {
         float surfaceZ = ShulkerBadgeLayout.surfaceDistance(bounds, zScale);
         poseStack.pushPose();
         try {
-            poseStack.translate(0.5f, 0.5f, 0.5f);
-            poseStack.scale(SHULKER_MODEL_SCALE, SHULKER_MODEL_SCALE, SHULKER_MODEL_SCALE);
             boolean onBase = ShulkerBadgePlacement.isOnBase(shulkerFacing, badgeFace);
             float progress = renderState.progress;
-            if (!onBase && progress > 0.0f) {
+            Matrix4f emfDelta = !onBase && progress > 0.0f
+                    ? EmfCompat.lidDeltaTransform(renderer, renderState)
+                    : null;
+            if (emfDelta != null) {
+                poseStack.mulPose(emfDelta);
+            }
+            poseStack.translate(0.5f, 0.5f, 0.5f);
+            poseStack.scale(SHULKER_MODEL_SCALE, SHULKER_MODEL_SCALE, SHULKER_MODEL_SCALE);
+            if (!onBase && progress > 0.0f && emfDelta == null) {
                 poseStack.translate(
                         shulkerFacing.getStepX() * 0.5f * progress,
                         shulkerFacing.getStepY() * 0.5f * progress,

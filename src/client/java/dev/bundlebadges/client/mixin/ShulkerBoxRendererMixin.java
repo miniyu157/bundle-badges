@@ -47,6 +47,6 @@ public abstract class ShulkerBoxRendererMixin {
     private void bundleBadges$submitBadge(ShulkerBoxRenderState renderState, PoseStack poseStack,
                                           SubmitNodeCollector submitNodeCollector, CameraRenderState cameraState,
                                           CallbackInfo ci) {
-        ShulkerBadgeRenderer.submit(renderState, poseStack, submitNodeCollector);
+        ShulkerBadgeRenderer.submit((ShulkerBoxRenderer) (Object) this, renderState, poseStack, submitNodeCollector);
     }
 }
