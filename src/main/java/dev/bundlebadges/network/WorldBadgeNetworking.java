@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -102,7 +103,8 @@ public final class WorldBadgeNetworking {
             if (planned.isEmpty()) {
                 return "bundle_badges.error.no_space";
             }
-            commit(player, level, pos, state, shulker, inventory, items, planned.get(), null);
+            commit(player, level, pos, state, shulker, inventory, items, planned.get(), null,
+                    SoundEvents.ITEM_FRAME_REMOVE_ITEM);
             return "";
         }
         if (!held.isEmpty() && !BadgeData.canUseAsBadge(held)) {
@@ -117,10 +119,9 @@ public final class WorldBadgeNetworking {
         ShulkerBadgePlacement nextPlacement = ShulkerBadgePlacement.forClickedFace(
                 request.face(), player.getDirection());
         boolean samePlacement = nextPlacement.equals(currentPlacement);
-        if (!held.isEmpty() && currentTemplate != null
-                && ItemStack.isSameItemSameComponents(currentStack, held)
-                && samePlacement
-                && !BadgeExchange.canMergeRetrieve(currentTemplate, held)) {
+        boolean sameItem = !held.isEmpty() && currentTemplate != null
+                && ItemStack.isSameItemSameComponents(currentStack, held);
+        if (sameItem && samePlacement && !BadgeExchange.canMergeRetrieve(currentTemplate, held)) {
             return "";
         }
         List<ItemStack> items = inventory.getNonEquipmentItems();
@@ -128,13 +129,18 @@ public final class WorldBadgeNetworking {
         if (planned.isEmpty()) {
             return "bundle_badges.error.no_space";
         }
-        commit(player, level, pos, state, shulker, inventory, items, planned.get(), nextPlacement);
+        BadgeExchange.BlockPlan plan = planned.get();
+        SoundEvent sound = plan.badge() == null
+                ? SoundEvents.ITEM_FRAME_REMOVE_ITEM
+                : (sameItem && !samePlacement ? SoundEvents.ITEM_FRAME_ROTATE_ITEM : SoundEvents.ITEM_FRAME_ADD_ITEM);
+        commit(player, level, pos, state, shulker, inventory, items, plan, nextPlacement, sound);
         return "";
     }
 
     private static void commit(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state,
                                ShulkerBoxBlockEntity shulker, Inventory inventory, List<ItemStack> items,
-                               BadgeExchange.BlockPlan plan, ShulkerBadgePlacement nextPlacement) {
+                               BadgeExchange.BlockPlan plan, ShulkerBadgePlacement nextPlacement,
+                               SoundEvent sound) {
         for (int index = 0; index < items.size(); index++) {
             if (!ItemStack.matches(items.get(index), plan.inventory().get(index))) {
                 inventory.setItem(index, plan.inventory().get(index));
@@ -146,9 +152,7 @@ public final class WorldBadgeNetworking {
         shulker.setChanged();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         SlotRequests.broadcastChanges(player);
-        level.playSound(null, pos,
-                plan.badge() == null ? SoundEvents.ITEM_FRAME_REMOVE_ITEM : SoundEvents.ITEM_FRAME_ADD_ITEM,
-                SoundSource.BLOCKS, 1.0f, 1.0f);
+        level.playSound(null, pos, sound, SoundSource.BLOCKS, 1.0f, 1.0f);
         //? if >=26.3 {
         player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
         //?} else {
