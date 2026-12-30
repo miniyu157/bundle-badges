@@ -84,7 +84,31 @@ public final class BadgeExchangeTest {
         same(single.carried(), new ItemStack(Items.DIAMOND), "Single replacement returns old badge to cursor");
         same(single.target().get(BadgeData.COMPONENT).create(), new ItemStack(Items.EMERALD), "Replacement stored");
         var merge = plan(bundle, new ItemStack(Items.DIAMOND, 64), List.of(), -1);
-        check(merge.carried().getCount() == 64, "Matching badge merges after deducting new badge");
+        check(merge.carried().getCount() == 64 && merge.target().get(BadgeData.COMPONENT) != null,
+                "Full stack of matching item keeps badge and count unchanged");
+        List<ItemStack> full = List.of(new ItemStack(Items.STONE, 64));
+        var retrieveOne = plan(bundle, new ItemStack(Items.DIAMOND, 1), full, -1);
+        check(retrieveOne.target().get(BadgeData.COMPONENT) == null && retrieveOne.carried().getCount() == 2,
+                "Single matching stackable item retrieves badge into cursor even when full");
+        var retrieveAlmostFull = plan(bundle, new ItemStack(Items.DIAMOND, 63), full, -1);
+        check(retrieveAlmostFull.target().get(BadgeData.COMPONENT) == null
+                        && retrieveAlmostFull.carried().getCount() == 64,
+                "Below-max matching stack retrieves badge to fill the stack");
+        ItemStack pearlBundle = badged(new ItemStack(Items.ENDER_PEARL));
+        var retrievePearl = plan(pearlBundle, new ItemStack(Items.ENDER_PEARL, 15), full, -1);
+        check(retrievePearl.target().get(BadgeData.COMPONENT) == null && retrievePearl.carried().getCount() == 16,
+                "Custom max stack size of 16 merges on retrieve");
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack swordBundle = badged(sword);
+        var unstackable = plan(swordBundle, sword.copy(), full, -1);
+        check(unstackable.target().get(BadgeData.COMPONENT) != null && unstackable.carried().getCount() == 1,
+                "Matching unstackable item at max stack size does not retrieve");
+        ItemStack damagedSword = sword.copy();
+        damagedSword.set(DataComponents.DAMAGE, 5);
+        var diffComponent = plan(swordBundle, damagedSword, full, -1);
+        same(diffComponent.carried(), sword, "Same item type with different damage still replaces badge");
+        same(diffComponent.target().get(BadgeData.COMPONENT).create(), damagedSword,
+                "Different-damage replacement stores new badge");
         ItemStack nested = badged(new ItemStack(Items.EMERALD));
         check(BadgeExchange.plan(new ItemStack(Items.BUNDLE), nested, List.of(), -1).isEmpty(),
                 "An item carrying a badge cannot become a badge");

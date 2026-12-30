@@ -314,6 +314,36 @@ public final class ShulkerBadgeTest {
         check(swapIdenticalFull.hand().getCount() == 64 && swapIdenticalFull.inventory().get(0).getCount() == 64,
                 "Identical stack swap succeeds with net-zero count change even at max stack size");
 
+        // Same face with matching below-max stack retrieves into main hand
+        ItemStack oneSame = new ItemStack(Items.EMERALD, 1);
+        var retrieveOneSame = BadgeExchange.planForBlock(sameStackTemplate, oneSame,
+                List.of(oneSame.copy(), stone), 0, true).orElseThrow();
+        check(retrieveOneSame.badge() == null && retrieveOneSame.hand().getCount() == 2
+                        && retrieveOneSame.inventory().get(0).getCount() == 2,
+                "Same face with single matching stackable item retrieves into hand even when full");
+        ItemStack almostFullSame = new ItemStack(Items.EMERALD, 63);
+        var retrieveAlmostFullSame = BadgeExchange.planForBlock(sameStackTemplate, almostFullSame,
+                List.of(almostFullSame.copy(), stone), 0, true).orElseThrow();
+        check(retrieveAlmostFullSame.badge() == null && retrieveAlmostFullSame.hand().getCount() == 64
+                        && retrieveAlmostFullSame.inventory().get(0).getCount() == 64,
+                "Same face with 63 matching items retrieves to fill the stack");
+        var keepFullSame = BadgeExchange.planForBlock(sameStackTemplate, badgeStack,
+                List.of(badgeStack.copy(), stone), 0, true).orElseThrow();
+        check(keepFullSame.badge() != null && keepFullSame.hand().getCount() == 64,
+                "Same face with full stack does not retrieve");
+        var keepUnstackableSame = BadgeExchange.planForBlock(badgeTemplate, badge,
+                List.of(badge.copy(), stone), 0, true).orElseThrow();
+        check(keepUnstackableSame.badge() != null && keepUnstackableSame.hand().getCount() == 1,
+                "Same face with matching unstackable item does not retrieve");
+
+        // Different face with matching below-max stack moves/re-orients instead of retrieving
+        ItemStack twelveSame = new ItemStack(Items.EMERALD, 12);
+        var moveSameFace = BadgeExchange.planForBlock(sameStackTemplate, twelveSame,
+                List.of(twelveSame.copy(), stone), 0, false).orElseThrow();
+        check(moveSameFace.badge() != null && moveSameFace.hand().getCount() == 12
+                        && moveSameFace.inventory().get(0).getCount() == 12,
+                "Different face with matching below-max stack keeps badge with net-zero count change");
+
         // Reject invalid badge items
         check(BadgeExchange.planForBlock(null, filled(Items.SHULKER_BOX), List.of(ItemStack.EMPTY), 0).isEmpty(),
                 "Filled shulker box cannot be set as world badge");

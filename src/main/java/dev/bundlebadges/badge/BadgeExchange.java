@@ -16,6 +16,12 @@ public final class BadgeExchange {
     private BadgeExchange() {
     }
 
+    public static boolean canMergeRetrieve(ItemStackTemplate currentBadge, ItemStack stack) {
+        return currentBadge != null && !stack.isEmpty()
+                && stack.getCount() < stack.getMaxStackSize()
+                && ItemStack.isSameItemSameComponents(currentBadge.create(), stack);
+    }
+
     public static Optional<Plan> plan(ItemStack target, ItemStack carried,
                                       List<ItemStack> inventory, int excludedSlot) {
         if (!BadgeTarget.is(target) || target.getCount() != 1
@@ -27,6 +33,10 @@ public final class BadgeExchange {
         List<ItemStack> storage = new ArrayList<>(inventory.size());
         inventory.forEach(stack -> storage.add(stack.copy()));
         ItemStackTemplate previous = result.remove(BadgeData.COMPONENT);
+        if (canMergeRetrieve(previous, cursor)) {
+            cursor.grow(1);
+            return Optional.of(new Plan(result, cursor, List.copyOf(storage)));
+        }
         if (!cursor.isEmpty()) {
             result.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(cursor.copyWithCount(1)));
             cursor.shrink(1);
@@ -47,6 +57,12 @@ public final class BadgeExchange {
 
     public static Optional<BlockPlan> planForBlock(ItemStackTemplate currentBadge, ItemStack mainHand,
                                                    List<ItemStack> inventory, int selectedSlot) {
+        return planForBlock(currentBadge, mainHand, inventory, selectedSlot, false);
+    }
+
+    public static Optional<BlockPlan> planForBlock(ItemStackTemplate currentBadge, ItemStack mainHand,
+                                                   List<ItemStack> inventory, int selectedSlot,
+                                                   boolean allowMergeRetrieve) {
         if ((!mainHand.isEmpty() && !BadgeData.canUseAsBadge(mainHand))
                 || selectedSlot < 0 || selectedSlot >= inventory.size()) {
             return Optional.empty();
@@ -54,6 +70,11 @@ public final class BadgeExchange {
         ItemStack hand = mainHand.copy();
         List<ItemStack> storage = new ArrayList<>(inventory.size());
         inventory.forEach(stack -> storage.add(stack.copy()));
+        if (allowMergeRetrieve && canMergeRetrieve(currentBadge, hand)) {
+            hand.grow(1);
+            storage.set(selectedSlot, hand.copy());
+            return Optional.of(new BlockPlan(null, hand, List.copyOf(storage)));
+        }
         ItemStackTemplate nextBadge = null;
         if (!hand.isEmpty()) {
             nextBadge = ItemStackTemplate.fromNonEmptyStack(hand.copyWithCount(1));

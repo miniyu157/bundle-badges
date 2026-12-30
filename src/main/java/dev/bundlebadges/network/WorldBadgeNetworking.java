@@ -104,13 +104,15 @@ public final class WorldBadgeNetworking {
                 shulkerFacing, ((ShulkerBadgeAccess) shulker).bundleBadges$getBadgePlacement());
         ShulkerBadgePlacement nextPlacement = ShulkerBadgePlacement.forClickedFace(
                 request.face(), player.getDirection());
+        boolean samePlacement = nextPlacement.equals(currentPlacement);
         if (!held.isEmpty() && currentTemplate != null
                 && ItemStack.isSameItemSameComponents(currentStack, held)
-                && nextPlacement.equals(currentPlacement)) {
+                && samePlacement
+                && !BadgeExchange.canMergeRetrieve(currentTemplate, held)) {
             return "";
         }
         List<ItemStack> items = inventory.getNonEquipmentItems();
-        var planned = BadgeExchange.planForBlock(currentTemplate, held, items, selectedSlot);
+        var planned = BadgeExchange.planForBlock(currentTemplate, held, items, selectedSlot, samePlacement);
         if (planned.isEmpty()) {
             return "bundle_badges.error.no_space";
         }

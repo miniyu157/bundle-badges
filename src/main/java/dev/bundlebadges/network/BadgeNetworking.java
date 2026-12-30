@@ -59,7 +59,8 @@ public final class BadgeNetworking {
             return "";
         }
         if (!carried.isEmpty() && currentBadge != null
-                && ItemStack.isSameItemSameComponents(currentBadge.create(), carried)) {
+                && ItemStack.isSameItemSameComponents(currentBadge.create(), carried)
+                && !BadgeExchange.canMergeRetrieve(currentBadge, carried)) {
             return "";
         }
         Inventory inventory = player.getInventory();
