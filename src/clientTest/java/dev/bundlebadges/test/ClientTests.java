@@ -1,5 +1,6 @@
 package dev.bundlebadges.test;
 
+import dev.bundlebadges.client.BadgeTooltipTest;
 import dev.bundlebadges.client.BundleKeyActionsTest;
 import dev.bundlebadges.client.config.BuildInfoTest;
 import dev.bundlebadges.client.config.ClientConfigTest;
@@ -18,6 +19,7 @@ public final class ClientTests {
         TestSupport.runSuite("Bundle weight hint", BundleWeightHintsTest::run);
         TestSupport.runSuite("Client config", ClientConfigTest::run);
         TestSupport.runSuite("Bundle key chords", BundleKeyActionsTest::run);
+        TestSupport.runSuite("Badge tooltip", BadgeTooltipTest::run);
         TestSupport.runSuite("Shulker badge layout", ShulkerBadgeLayoutTest::run);
     }
 }

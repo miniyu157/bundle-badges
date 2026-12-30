@@ -36,7 +36,9 @@ public final class BundleBadgesClient implements ClientModInitializer {
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             var badge = stack.get(BadgeData.COMPONENT);
             if (BadgeTarget.is(stack) && badge != null) {
-                lines.add(Component.translatable("bundle_badges.tooltip.badge", badge.create().getHoverName()));
+                BadgeTooltip.appendBadgeLine(lines, stack,
+                        Component.translatable("bundle_badges.tooltip.badge", badge.create().getHoverName()),
+                        flag.isAdvanced());
             }
         });
         BundleBadges.LOGGER.info("Bundle Badges client initialized");
