@@ -344,6 +344,38 @@ public final class ShulkerBadgeTest {
                         && moveSameFace.inventory().get(0).getCount() == 12,
                 "Different face with matching below-max stack keeps badge with net-zero count change");
 
+        // World force retrieve ignores held item and puts badge into inventory
+        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        var blockForceEmpty = BadgeExchange.planBlockRetrieve(badgeTemplate,
+                List.of(pickaxe.copy(), ItemStack.EMPTY), 0).orElseThrow();
+        check(blockForceEmpty.badge() == null, "World force retrieve clears badge");
+        same(blockForceEmpty.hand(), pickaxe, "World force retrieve leaves held tool untouched");
+        same(blockForceEmpty.inventory().get(1), badge, "World force retrieve places badge in empty slot");
+
+        var blockForceMerge = BadgeExchange.planBlockRetrieve(sameStackTemplate,
+                List.of(pickaxe.copy(), new ItemStack(Items.EMERALD, 5)), 0).orElseThrow();
+        check(blockForceMerge.inventory().get(1).getCount() == 6,
+                "World force retrieve merges into matching inventory stack");
+
+        var blockForceSelfMerge = BadgeExchange.planBlockRetrieve(sameStackTemplate,
+                List.of(twelveSame.copy(), stone.copy()), 0).orElseThrow();
+        check(blockForceSelfMerge.hand().getCount() == 13 && blockForceSelfMerge.inventory().get(0).getCount() == 13,
+                "World force retrieve merges into non-full matching main hand when other slots are full");
+
+        var blockForceEmptyHand = BadgeExchange.planBlockRetrieve(badgeTemplate,
+                List.of(ItemStack.EMPTY, ItemStack.EMPTY), 0).orElseThrow();
+        same(blockForceEmptyHand.hand(), badge, "World force retrieve with empty hand returns badge to slot 0");
+
+        List<ItemStack> fullTools = List.of(pickaxe.copy(), stone.copy());
+        check(BadgeExchange.planBlockRetrieve(badgeTemplate, fullTools, 0).isEmpty(),
+                "World force retrieve rejects when inventory is completely full");
+        same(fullTools.get(0), pickaxe, "Rejected world force retrieve preserves held item");
+        same(fullTools.get(1), stone, "Rejected world force retrieve preserves inventory");
+
+        var blockForceNoop = BadgeExchange.planBlockRetrieve(null, fullTools, 0).orElseThrow();
+        check(blockForceNoop.badge() == null && ItemStack.matches(blockForceNoop.hand(), pickaxe),
+                "World force retrieve on unbadged shulker is a no-op");
+
         // Reject invalid badge items
         check(BadgeExchange.planForBlock(null, filled(Items.SHULKER_BOX), List.of(ItemStack.EMPTY), 0).isEmpty(),
                 "Filled shulker box cannot be set as world badge");

@@ -6,6 +6,7 @@ import dev.bundlebadges.badge.BadgeTarget;
 import dev.bundlebadges.client.config.ClientConfig;
 import dev.bundlebadges.network.BadgeRequest;
 import dev.bundlebadges.network.BadgeResult;
+import dev.bundlebadges.network.BadgeRetrieveRequest;
 import java.util.HashSet;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -64,34 +65,82 @@ public final class BadgeInput {
         }
         CONSUMED_BUTTONS.add(code);
         var menu = hovered.menu();
+        boolean forceRetrieve = isShiftDown();
         if (!ClientConfig.badgesEnabled()) {
-            if (!menu.getCarried().isEmpty()) {
-                ScreenErrorMessage.show(Component.translatable("bundle_badges.error.disabled"));
+            if (forceRetrieve) {
+                if (!hovered.slot().getItem().has(BadgeData.COMPONENT)) {
+                    return true;
+                }
+            } else {
+                if (!menu.getCarried().isEmpty()) {
+                    ScreenErrorMessage.show(Component.translatable("bundle_badges.error.disabled"));
+                    return true;
+                }
+                if (!hovered.slot().getItem().has(BadgeData.COMPONENT)) {
+                    return true;
+                }
+            }
+        }
+        var hasher = client.getConnection().decoratedHashOpsGenenerator();
+        var targetHash = HashedStack.create(hovered.slot().getItem(), hasher);
+        var carriedHash = HashedStack.create(menu.getCarried(), hasher);
+        if (forceRetrieve) {
+            if (ClientPlayNetworking.canSend(BadgeRetrieveRequest.TYPE)) {
+                int requestId = PENDING.start(hovered.screen());
+                ClientPlayNetworking.send(new BadgeRetrieveRequest(
+                        requestId, menu.containerId, menu.getStateId(), hovered.slotId(), targetHash, carriedHash));
                 return true;
             }
-            if (!hovered.slot().getItem().has(BadgeData.COMPONENT)) {
+            if (menu.getCarried().isEmpty() && ClientPlayNetworking.canSend(BadgeRequest.TYPE)) {
+                int requestId = PENDING.start(hovered.screen());
+                ClientPlayNetworking.send(new BadgeRequest(
+                        requestId, menu.containerId, menu.getStateId(), hovered.slotId(), targetHash, carriedHash));
                 return true;
             }
+            ScreenErrorMessage.show(Component.translatable("bundle_badges.error.unsupported"));
+            return true;
         }
         if (!ClientPlayNetworking.canSend(BadgeRequest.TYPE)) {
             ScreenErrorMessage.show(Component.translatable("bundle_badges.error.unsupported"));
             return true;
         }
-        var hasher = client.getConnection().decoratedHashOpsGenenerator();
         int requestId = PENDING.start(hovered.screen());
-        ClientPlayNetworking.send(new BadgeRequest(requestId, menu.containerId, menu.getStateId(), hovered.slotId(),
-                HashedStack.create(hovered.slot().getItem(), hasher), HashedStack.create(menu.getCarried(), hasher)));
+        ClientPlayNetworking.send(new BadgeRequest(
+                requestId, menu.containerId, menu.getStateId(), hovered.slotId(), targetHash, carriedHash));
         return true;
     }
 
     static boolean isModifierDown() {
         var bound = KeyMappingHelper.getBoundKeyOf(KeyBindings.EDIT_BADGE);
+        return !KeyBindings.EDIT_BADGE.isUnbound() && isKeyboardKey(bound) && isKeyDown(bound.getValue());
+    }
+
+    static boolean isShiftDown() {
+        var bound = KeyMappingHelper.getBoundKeyOf(KeyBindings.EDIT_BADGE);
+        if (!KeyBindings.EDIT_BADGE.isUnbound() && isKeyboardKey(bound)) {
+            if (bound.getValue() == InputConstants.KEY_LSHIFT) {
+                return isKeyDown(InputConstants.KEY_RSHIFT);
+            }
+            if (bound.getValue() == InputConstants.KEY_RSHIFT) {
+                return isKeyDown(InputConstants.KEY_LSHIFT);
+            }
+        }
+        return isKeyDown(InputConstants.KEY_LSHIFT) || isKeyDown(InputConstants.KEY_RSHIFT);
+    }
+
+    private static boolean isKeyboardKey(InputConstants.Key key) {
         //? if >=26.3 {
-        return !KeyBindings.EDIT_BADGE.isUnbound() && bound.getType() == InputConstants.Type.KEYBOARD
-                && InputConstants.isKeyDown(bound.getValue());
+        return key.getType() == InputConstants.Type.KEYBOARD;
         //?} else {
-        /*return !KeyBindings.EDIT_BADGE.isUnbound() && bound.getType() == InputConstants.Type.KEYSYM
-                && InputConstants.isKeyDown(net.minecraft.client.Minecraft.getInstance().getWindow(), bound.getValue());
+        /*return key.getType() == InputConstants.Type.KEYSYM;
+        *///?}
+    }
+
+    private static boolean isKeyDown(int keyCode) {
+        //? if >=26.3 {
+        return InputConstants.isKeyDown(keyCode);
+        //?} else {
+        /*return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), keyCode);
         *///?}
     }
 }

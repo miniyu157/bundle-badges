@@ -95,6 +95,45 @@ public final class BadgeExchange {
         return Optional.of(new BlockPlan(nextBadge, hand, List.copyOf(storage)));
     }
 
+    public static Optional<Plan> planRetrieve(ItemStack target, ItemStack carried,
+                                              List<ItemStack> inventory, int excludedSlot) {
+        if (!BadgeTarget.is(target) || target.getCount() != 1) {
+            return Optional.empty();
+        }
+        ItemStack result = target.copy();
+        ItemStack cursor = carried.copy();
+        List<ItemStack> storage = new ArrayList<>(inventory.size());
+        inventory.forEach(stack -> storage.add(stack.copy()));
+        ItemStackTemplate previous = result.remove(BadgeData.COMPONENT);
+        if (previous != null) {
+            ItemStack returned = previous.create();
+            if (!returnToInventory(storage, returned, excludedSlot)) {
+                if (cursor.isEmpty()) {
+                    cursor = returned;
+                } else if (ItemStack.isSameItemSameComponents(cursor, returned)
+                        && cursor.getCount() < cursor.getMaxStackSize()) {
+                    cursor.grow(1);
+                } else {
+                    return Optional.empty();
+                }
+            }
+        }
+        return Optional.of(new Plan(result, cursor, List.copyOf(storage)));
+    }
+
+    public static Optional<BlockPlan> planBlockRetrieve(ItemStackTemplate currentBadge,
+                                                        List<ItemStack> inventory, int selectedSlot) {
+        if (selectedSlot < 0 || selectedSlot >= inventory.size()) {
+            return Optional.empty();
+        }
+        List<ItemStack> storage = new ArrayList<>(inventory.size());
+        inventory.forEach(stack -> storage.add(stack.copy()));
+        if (currentBadge != null && !returnToInventory(storage, currentBadge.create(), -1)) {
+            return Optional.empty();
+        }
+        return Optional.of(new BlockPlan(null, storage.get(selectedSlot).copy(), List.copyOf(storage)));
+    }
+
     private static boolean returnToInventory(List<ItemStack> inventory, ItemStack returned, int excludedSlot) {
         for (int index = 0; index < inventory.size(); index++) {
             if (index == excludedSlot) {

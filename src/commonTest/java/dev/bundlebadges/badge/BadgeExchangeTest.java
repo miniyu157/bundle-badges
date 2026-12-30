@@ -5,6 +5,7 @@ import static dev.bundlebadges.test.TestSupport.same;
 
 import com.mojang.serialization.JsonOps;
 import dev.bundlebadges.network.BadgeRequest;
+import dev.bundlebadges.network.BadgeRetrieveRequest;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
@@ -33,6 +34,7 @@ public final class BadgeExchangeTest {
         metadataAndCodecs();
         contentsAndRequest();
         badgeRestrictions();
+        forceRetrieve();
     }
 
     private static void badgeTargets() {
@@ -264,6 +266,72 @@ public final class BadgeExchangeTest {
                 "Stacked target cannot return a badge");
         check(stacked.getCount() == 2 && ItemStack.matches(stacked.get(BadgeData.COMPONENT).create(), new ItemStack(Items.DIAMOND)),
                 "Rejected stacked target is unchanged");
+    }
+
+    private static void forceRetrieve() {
+        ItemStack diamond = new ItemStack(Items.DIAMOND);
+        ItemStack bundle = badged(diamond);
+        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        ItemStack filledShulker = new ItemStack(Items.SHULKER_BOX);
+        filledShulker.set(DataComponents.CONTAINER,
+                net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(new ItemStack(Items.STONE))));
+
+        // Unrelated or ineligible cursor item is untouched; badge goes to inventory (merge or empty slot)
+        var intoEmpty = BadgeExchange.planRetrieve(bundle, pickaxe, List.of(ItemStack.EMPTY), -1).orElseThrow();
+        check(intoEmpty.target().get(BadgeData.COMPONENT) == null, "Force retrieve clears badge");
+        same(intoEmpty.carried(), pickaxe, "Force retrieve leaves unrelated cursor untouched");
+        same(intoEmpty.inventory().getFirst(), diamond, "Force retrieve places badge in empty inventory slot");
+
+        var intoMerge = BadgeExchange.planRetrieve(bundle, filledShulker,
+                List.of(new ItemStack(Items.DIAMOND, 10)), -1).orElseThrow();
+        same(intoMerge.carried(), filledShulker, "Force retrieve ignores ineligible cursor item");
+        check(intoMerge.inventory().getFirst().getCount() == 11, "Force retrieve merges into matching inventory stack");
+
+        // Empty cursor goes to inventory when space exists, falls back to cursor when inventory is full
+        var emptyToInv = BadgeExchange.planRetrieve(bundle, ItemStack.EMPTY, List.of(ItemStack.EMPTY), -1).orElseThrow();
+        check(emptyToInv.carried().isEmpty(), "Empty-cursor force retrieve prefers inventory");
+        same(emptyToInv.inventory().getFirst(), diamond, "Empty-cursor force retrieve writes badge to inventory");
+
+        List<ItemStack> full = List.of(new ItemStack(Items.STONE, 64));
+        var emptyFallback = BadgeExchange.planRetrieve(bundle, ItemStack.EMPTY, full, -1).orElseThrow();
+        same(emptyFallback.carried(), diamond, "Full inventory falls back to returning badge to empty cursor");
+
+        var matchFallback = BadgeExchange.planRetrieve(bundle, new ItemStack(Items.DIAMOND, 5), full, -1).orElseThrow();
+        check(matchFallback.carried().getCount() == 6,
+                "Full inventory falls back to merging badge into matching cursor stack");
+
+        // Full inventory + non-matching cursor rejects cleanly without mutation
+        ItemStack before = bundle.copy();
+        check(BadgeExchange.planRetrieve(bundle, pickaxe, full, -1).isEmpty(),
+                "Full inventory with non-matching cursor rejects force retrieve");
+        same(bundle, before, "Rejected force retrieve preserves target");
+        check(full.getFirst().getCount() == 64, "Rejected force retrieve preserves inventory");
+
+        // Excluded slot (target in player inventory) is skipped
+        check(BadgeExchange.planRetrieve(bundle, pickaxe, List.of(ItemStack.EMPTY), 0).isEmpty(),
+                "Force retrieve skips excluded target slot in inventory");
+
+        // Unbadged target is a harmless no-op
+        ItemStack plain = new ItemStack(Items.BUNDLE);
+        var noop = BadgeExchange.planRetrieve(plain, pickaxe, full, -1).orElseThrow();
+        same(noop.target(), plain, "Force retrieve on unbadged target leaves target unchanged");
+        same(noop.carried(), pickaxe, "Force retrieve on unbadged target leaves cursor unchanged");
+
+        // Network round-trip for BadgeRetrieveRequest
+        var registry = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        var hashOps = registry.createSerializationContext(net.minecraft.util.HashOps.CRC32C_INSTANCE);
+        net.minecraft.network.HashedPatchMap.HashGenerator hasher = value -> value.encodeValue(hashOps).getOrThrow().asInt();
+        var request = new BadgeRetrieveRequest(7, 0, 3, 12,
+                net.minecraft.network.HashedStack.create(bundle, hasher),
+                net.minecraft.network.HashedStack.create(pickaxe, hasher));
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry);
+        try {
+            BadgeRetrieveRequest.STREAM_CODEC.encode(buffer, request);
+            check(BadgeRetrieveRequest.STREAM_CODEC.decode(buffer).equals(request),
+                    "BadgeRetrieveRequest network round trip");
+        } finally {
+            buffer.release();
+        }
     }
 
     private static ItemStack badged(ItemStack badge) {

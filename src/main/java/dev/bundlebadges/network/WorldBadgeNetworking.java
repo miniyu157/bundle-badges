@@ -93,6 +93,18 @@ public final class WorldBadgeNetworking {
         if (!SlotRequests.matches(player, request.currentBadge(), currentStack)) {
             return SlotRequests.STALE;
         }
+        if (request.forceRetrieve()) {
+            if (currentTemplate == null) {
+                return "";
+            }
+            List<ItemStack> items = inventory.getNonEquipmentItems();
+            var planned = BadgeExchange.planBlockRetrieve(currentTemplate, items, selectedSlot);
+            if (planned.isEmpty()) {
+                return "bundle_badges.error.no_space";
+            }
+            commit(player, level, pos, state, shulker, inventory, items, planned.get(), null);
+            return "";
+        }
         if (!held.isEmpty() && !BadgeData.canUseAsBadge(held)) {
             return "bundle_badges.error.invalid_badge";
         }
@@ -116,7 +128,13 @@ public final class WorldBadgeNetworking {
         if (planned.isEmpty()) {
             return "bundle_badges.error.no_space";
         }
-        BadgeExchange.BlockPlan plan = planned.get();
+        commit(player, level, pos, state, shulker, inventory, items, planned.get(), nextPlacement);
+        return "";
+    }
+
+    private static void commit(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state,
+                               ShulkerBoxBlockEntity shulker, Inventory inventory, List<ItemStack> items,
+                               BadgeExchange.BlockPlan plan, ShulkerBadgePlacement nextPlacement) {
         for (int index = 0; index < items.size(); index++) {
             if (!ItemStack.matches(items.get(index), plan.inventory().get(index))) {
                 inventory.setItem(index, plan.inventory().get(index));
@@ -136,6 +154,5 @@ public final class WorldBadgeNetworking {
         //?} else {
         /*player.swing(InteractionHand.MAIN_HAND, true);
         *///?}
-        return "";
     }
 }

@@ -57,13 +57,20 @@ public final class WorldBadgeInput {
         awaitingUseRelease = true;
         ItemStack held = player.getMainHandItem();
         ItemStackTemplate current = shulker.components().get(BadgeData.COMPONENT);
+        boolean forceRetrieve = BadgeInput.isShiftDown();
         if (!ClientConfig.badgesEnabled()) {
-            if (!held.isEmpty()) {
-                player.sendOverlayMessage(Component.translatable("bundle_badges.error.disabled"));
-                return InteractionResult.CONSUME;
-            }
-            if (current == null) {
-                return InteractionResult.CONSUME;
+            if (forceRetrieve) {
+                if (current == null) {
+                    return InteractionResult.CONSUME;
+                }
+            } else {
+                if (!held.isEmpty()) {
+                    player.sendOverlayMessage(Component.translatable("bundle_badges.error.disabled"));
+                    return InteractionResult.CONSUME;
+                }
+                if (current == null) {
+                    return InteractionResult.CONSUME;
+                }
             }
         }
         if (!ClientPlayNetworking.canSend(WorldBadgeRequest.TYPE)) {
@@ -76,7 +83,7 @@ public final class WorldBadgeInput {
         pendingRequestId = requestId;
         pendingSentAt = System.nanoTime();
         ClientPlayNetworking.send(new WorldBadgeRequest(requestId, pos, hitResult.getDirection(),
-                player.getInventory().getSelectedSlot(),
+                player.getInventory().getSelectedSlot(), forceRetrieve,
                 HashedStack.create(held, hasher), HashedStack.create(currentStack, hasher)));
         return InteractionResult.CONSUME;
     }
