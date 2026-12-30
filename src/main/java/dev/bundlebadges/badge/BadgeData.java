@@ -47,6 +47,18 @@ public final class BadgeData {
     public static void initialize() {
     }
 
+    public static ItemStack badgeStack(ItemStack target) {
+        if (target == null || target.isEmpty() || !BadgeTarget.is(target)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStackTemplate badge = target.get(COMPONENT);
+        return badge == null ? ItemStack.EMPTY : badge.create();
+    }
+
+    public static boolean hasBadge(ItemStack target) {
+        return !badgeStack(target).isEmpty();
+    }
+
     public static boolean canUseAsBadge(ItemStack stack) {
         // The badge is stored inside its target, so items that refuse to enter containers, such as shulker boxes
         // and modded backpacks, would otherwise be smuggled into one.

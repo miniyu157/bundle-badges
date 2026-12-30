@@ -42,6 +42,7 @@ public final class BundleGatheringTest {
         largerCapacityAndSplitting();
         nestedAndUnstackableWeights();
         noMatches();
+        emptyBadgeSeed();
         containerAndSlotGathering();
         requestCodec();
     }
@@ -181,6 +182,85 @@ public final class BundleGatheringTest {
         check(empty.outcome() == BundleGathering.Outcome.NOTHING_MATCHED, "An empty bundle matches nothing");
         var none = plan(contents(new ItemStack(Items.STONE)), Fraction.ONE, List.of());
         check(none.outcome() == BundleGathering.Outcome.NOTHING_MATCHED, "No sources match nothing");
+    }
+
+    private static void emptyBadgeSeed() {
+        // Empty bundle matches the badge seed without inserting the seed itself.
+        List<ItemStack> sources = List.of(new ItemStack(Items.STONE, 10), new ItemStack(Items.DIRT, 3));
+        var emptyGathered = BundleGathering.plan(BundleContents.EMPTY, Fraction.ONE, sources, true, false,
+                new ItemStack(Items.STONE)).orElseThrow();
+        check(emptyGathered.outcome() == BundleGathering.Outcome.GATHERED, "Empty bundle gathers matching badge seed");
+        check(BundleStacks.totalCount(emptyGathered.contents()) == 10, "Badge seed is not duplicated into contents");
+        check(emptyGathered.remaining().get(0).isEmpty(), "Seed-matching source is emptied");
+        same(emptyGathered.remaining().get(1), new ItemStack(Items.DIRT, 3), "Unmatched item stays in source");
+
+        var emptyNoMatch = BundleGathering.plan(BundleContents.EMPTY, Fraction.ONE, List.of(new ItemStack(Items.DIRT, 3)),
+                true, false, new ItemStack(Items.STONE)).orElseThrow();
+        check(emptyNoMatch.outcome() == BundleGathering.Outcome.NOTHING_MATCHED
+                        && emptyNoMatch.contents() == BundleContents.EMPTY,
+                "Empty bundle with unmatched seed keeps BundleContents.EMPTY");
+
+        // Durability flag and suspicious stew effect rules apply to the seed.
+        ItemStack fresh = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack worn = fresh.copy();
+        worn.set(DataComponents.DAMAGE, 42);
+        var lenientSword = BundleGathering.plan(BundleContents.EMPTY, Fraction.ONE, List.of(worn), true, false, fresh)
+                .orElseThrow();
+        check(lenientSword.outcome() == BundleGathering.Outcome.GATHERED
+                        && lenientSword.remaining().getFirst().isEmpty(),
+                "Empty bundle seed respects ignoreDurability=true");
+        same(lenientSword.contents().items().getFirst().create(), worn, "Gathered sword preserves its damage");
+        var strictSword = BundleGathering.plan(BundleContents.EMPTY, Fraction.ONE, List.of(worn), false, false, fresh)
+                .orElseThrow();
+        check(strictSword.outcome() == BundleGathering.Outcome.NOTHING_MATCHED,
+                "Empty bundle seed respects ignoreDurability=false");
+
+        ItemStack stewA = new ItemStack(Items.SUSPICIOUS_STEW);
+        stewA.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, new SuspiciousStewEffects(List.of(
+                new SuspiciousStewEffects.Entry(MobEffects.POISON, 100))));
+        ItemStack stewB = new ItemStack(Items.SUSPICIOUS_STEW);
+        stewB.set(DataComponents.SUSPICIOUS_STEW_EFFECTS, new SuspiciousStewEffects(List.of(
+                new SuspiciousStewEffects.Entry(MobEffects.NIGHT_VISION, 200))));
+        var stewGather = BundleGathering.plan(BundleContents.EMPTY, Fraction.ONE, List.of(stewB), false, false, stewA)
+                .orElseThrow();
+        check(stewGather.outcome() == BundleGathering.Outcome.GATHERED,
+                "Empty bundle stew seed ignores hidden effects");
+        same(stewGather.contents().items().getFirst().create(), stewB, "Gathered stew keeps its own effects");
+
+        // Non-empty bundle ignores the decorative badge seed.
+        var nonEmpty = BundleGathering.plan(contents(new ItemStack(Items.DIRT, 2)), Fraction.ONE,
+                List.of(new ItemStack(Items.STONE, 4)), true, false, new ItemStack(Items.STONE)).orElseThrow();
+        check(nonEmpty.outcome() == BundleGathering.Outcome.NOTHING_MATCHED,
+                "Non-empty bundle ignores badge seed");
+
+        // Empty container honors the seed, respecting mayPlace and ignoreDurability; non-empty ignores it.
+        var emptyContainer = BundleGathering.planContainer(ItemContainerContents.EMPTY, 3,
+                stack -> !stack.is(Items.SHULKER_BOX),
+                List.of(new ItemStack(Items.STONE, 5), new ItemStack(Items.DIRT, 2)), true,
+                new ItemStack(Items.STONE)).orElseThrow();
+        check(emptyContainer.outcome() == BundleGathering.Outcome.GATHERED,
+                "Empty container gathers matching badge seed");
+        check(ContainerSlots.totalCount(emptyContainer.contents()) == 5,
+                "Container badge seed is not duplicated into contents");
+        same(emptyContainer.remaining().get(1), new ItemStack(Items.DIRT, 2), "Unmatched item stays in source");
+
+        var blockedContainer = BundleGathering.planContainer(ItemContainerContents.EMPTY, 3,
+                stack -> !stack.is(Items.SHULKER_BOX), List.of(new ItemStack(Items.SHULKER_BOX)), true,
+                new ItemStack(Items.SHULKER_BOX)).orElseThrow();
+        check(blockedContainer.outcome() == BundleGathering.Outcome.NOTHING_MATCHED
+                        && blockedContainer.contents() == ItemContainerContents.EMPTY,
+                "Empty container seed still respects mayPlace");
+
+        var strictContainer = BundleGathering.planContainer(ItemContainerContents.EMPTY, 3, stack -> true,
+                List.of(worn), false, fresh).orElseThrow();
+        check(strictContainer.outcome() == BundleGathering.Outcome.NOTHING_MATCHED,
+                "Empty container seed respects ignoreDurability=false");
+
+        var nonEmptyContainer = BundleGathering.planContainer(
+                ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIRT, 2))), 3, stack -> true,
+                List.of(new ItemStack(Items.STONE, 5)), true, new ItemStack(Items.STONE)).orElseThrow();
+        check(nonEmptyContainer.outcome() == BundleGathering.Outcome.NOTHING_MATCHED,
+                "Non-empty container ignores badge seed");
     }
 
     private static void containerAndSlotGathering() {

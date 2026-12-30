@@ -35,6 +35,7 @@ public final class PortableTransferTest {
         bundleAndSlots();
         slotsToSlots();
         dumpAll();
+        emptyReceiverWithBadgeSeed();
         invalidSourceRejected();
         requestCodec();
     }
@@ -237,6 +238,53 @@ public final class PortableTransferTest {
                 List.of(new ItemStack(Items.DIRT, 4)),
                 List.of(new ItemStack(Items.STONE, 64)), 64, stack -> true, true, false, true).orElseThrow();
         check(fullSlots.outcome() == Outcome.NO_SPACE, "Dump all into full slots reports NO_SPACE");
+    }
+
+    private static void emptyReceiverWithBadgeSeed() {
+        List<ItemStack> source = List.of(
+                new ItemStack(Items.STONE, 10),
+                new ItemStack(Items.DIRT, 4),
+                new ItemStack(Items.SHULKER_BOX));
+        var intoEmptyBundle = PortableTransfer.planIntoBundle(
+                source, BundleContents.EMPTY, Fraction.ONE, true, true, false, new ItemStack(Items.STONE))
+                .orElseThrow();
+        check(intoEmptyBundle.outcome() == Outcome.TRANSFERRED,
+                "Empty bundle receiver gathers matching badge seed from portable source");
+        check(BundleStacks.totalCount(intoEmptyBundle.receiver())
+                        == ContainerSlots.totalCount(source) - ContainerSlots.totalCount(intoEmptyBundle.sourceSlots())
+                        && BundleStacks.totalCount(intoEmptyBundle.receiver()) == 10,
+                "Empty bundle portable seed transfer conserves items without duplicating seed");
+        same(intoEmptyBundle.sourceSlots().get(1), new ItemStack(Items.DIRT, 4),
+                "Unmatched item stays in portable source");
+
+        var intoNonEmptyBundle = PortableTransfer.planIntoBundle(
+                source, bundle(new ItemStack(Items.COBBLESTONE, 1)), Fraction.ONE, true, true, false,
+                new ItemStack(Items.STONE)).orElseThrow();
+        check(intoNonEmptyBundle.outcome() == Outcome.NOTHING_MATCHED,
+                "Non-empty bundle receiver ignores badge seed");
+
+        List<ItemStack> emptySlots = List.of(ItemStack.EMPTY, ItemStack.EMPTY);
+        var intoEmptySlots = PortableTransfer.planIntoSlots(
+                source, emptySlots, 64, stack -> !stack.is(Items.SHULKER_BOX), true, true, false,
+                new ItemStack(Items.STONE)).orElseThrow();
+        check(intoEmptySlots.outcome() == Outcome.TRANSFERRED,
+                "Empty container receiver gathers matching badge seed from portable source");
+        check(ContainerSlots.totalCount(intoEmptySlots.receiverSlots())
+                        == ContainerSlots.totalCount(source) - ContainerSlots.totalCount(intoEmptySlots.sourceSlots())
+                        && ContainerSlots.totalCount(intoEmptySlots.receiverSlots()) == 10,
+                "Empty container portable seed transfer conserves items without duplicating seed");
+
+        var blockedSlots = PortableTransfer.planIntoSlots(
+                source, emptySlots, 64, stack -> !stack.is(Items.SHULKER_BOX), true, true, false,
+                new ItemStack(Items.SHULKER_BOX)).orElseThrow();
+        check(blockedSlots.outcome() == Outcome.NOTHING_MATCHED,
+                "Empty container receiver seed respects mayPlace");
+
+        var intoNonEmptySlots = PortableTransfer.planIntoSlots(
+                source, List.of(new ItemStack(Items.COBBLESTONE, 1), ItemStack.EMPTY), 64, stack -> true, true, true,
+                false, new ItemStack(Items.STONE)).orElseThrow();
+        check(intoNonEmptySlots.outcome() == Outcome.NOTHING_MATCHED,
+                "Non-empty container receiver ignores badge seed");
     }
 
     private static void invalidSourceRejected() {

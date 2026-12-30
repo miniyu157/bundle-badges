@@ -58,6 +58,19 @@ public final class BundleGathering {
     public static Optional<SlotsPlan> planSlots(List<ItemStack> currentSlots, int maxSlotStackSize,
                                                 Predicate<ItemStack> mayPlace, List<ItemStack> sources,
                                                 boolean ignoreDurability, boolean matchAll) {
+        return planSlots(currentSlots, maxSlotStackSize, mayPlace, sources, ignoreDurability, matchAll,
+                ItemStack.EMPTY);
+    }
+
+    /**
+     * Moves items out of {@code sources} into {@code currentSlots}, matching existing entries (or
+     * {@code emptyMatchSeed} when all slots are empty) unless {@code matchAll} is true. Tops up identical stacks
+     * before filling empty slots up to {@code maxSlotStackSize}.
+     */
+    public static Optional<SlotsPlan> planSlots(List<ItemStack> currentSlots, int maxSlotStackSize,
+                                                Predicate<ItemStack> mayPlace, List<ItemStack> sources,
+                                                boolean ignoreDurability, boolean matchAll,
+                                                ItemStack emptyMatchSeed) {
         if (currentSlots == null || currentSlots.isEmpty() || maxSlotStackSize <= 0) {
             return Optional.empty();
         }
@@ -68,6 +81,9 @@ public final class BundleGathering {
                 if (!stack.isEmpty()) {
                     matches.add(StackKey.of(stack).forTransfer(ignoreDurability));
                 }
+            }
+            if (matches.isEmpty() && emptyMatchSeed != null && !emptyMatchSeed.isEmpty()) {
+                matches.add(StackKey.of(emptyMatchSeed).forTransfer(ignoreDurability));
             }
         }
         List<ItemStack> remaining = new ArrayList<>(sources.size());
@@ -124,11 +140,23 @@ public final class BundleGathering {
     public static Optional<ContainerPlan> planContainer(ItemContainerContents current, int capacity,
                                                         Predicate<ItemStack> mayPlace, List<ItemStack> sources,
                                                         boolean ignoreDurability) {
+        return planContainer(current, capacity, mayPlace, sources, ignoreDurability, ItemStack.EMPTY);
+    }
+
+    /**
+     * Moves items matching an entry of {@code current} (or {@code emptyMatchSeed} when {@code current} is empty)
+     * into a container of {@code capacity} slots, respecting {@code mayPlace}. Returns empty when {@code current}
+     * exceeds {@code capacity} or holds invalid stack counts.
+     */
+    public static Optional<ContainerPlan> planContainer(ItemContainerContents current, int capacity,
+                                                        Predicate<ItemStack> mayPlace, List<ItemStack> sources,
+                                                        boolean ignoreDurability, ItemStack emptyMatchSeed) {
         var read = ContainerSlots.read(current, capacity);
         if (read.isEmpty()) {
             return Optional.empty();
         }
-        var planned = planSlots(read.get(), Integer.MAX_VALUE, mayPlace, sources, ignoreDurability);
+        var planned = planSlots(read.get(), Integer.MAX_VALUE, mayPlace, sources, ignoreDurability, false,
+                emptyMatchSeed);
         if (planned.isEmpty()) {
             return Optional.empty();
         }
@@ -155,6 +183,16 @@ public final class BundleGathering {
      */
     public static Optional<Plan> plan(BundleContents current, Fraction maxWeight, List<ItemStack> sources,
                                       boolean ignoreDurability, boolean matchAll) {
+        return plan(current, maxWeight, sources, ignoreDurability, matchAll, ItemStack.EMPTY);
+    }
+
+    /**
+     * Moves items out of {@code sources} into the bundle, matching existing entries (or {@code emptyMatchSeed} when
+     * the bundle is empty) unless {@code matchAll} is true, until the bundle reaches {@code maxWeight}. Returns empty
+     * when current or resulting contents have no valid weight.
+     */
+    public static Optional<Plan> plan(BundleContents current, Fraction maxWeight, List<ItemStack> sources,
+                                      boolean ignoreDurability, boolean matchAll, ItemStack emptyMatchSeed) {
         Fraction used = current.weight().result().orElse(null);
         if (used == null) {
             return Optional.empty();
@@ -171,6 +209,9 @@ public final class BundleGathering {
                 }
                 add(groups, mergeable, key, stack, stack.getCount());
             }
+        }
+        if (!matchAll && matches.isEmpty() && emptyMatchSeed != null && !emptyMatchSeed.isEmpty()) {
+            matches.add(StackKey.of(emptyMatchSeed).forTransfer(ignoreDurability));
         }
         Fraction free = maxWeight.subtract(used);
         List<ItemStack> remaining = new ArrayList<>(sources.size());

@@ -1,6 +1,7 @@
 package dev.bundlebadges.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.bundlebadges.badge.BadgeData;
 import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.client.compat.InventoryProfilesCompat;
 import dev.bundlebadges.client.config.ClientConfig;
@@ -141,9 +142,12 @@ public final class BundleKeyActions {
         }
         boolean ignoreDurability = ClientConfig.ignoreDurability();
         ItemStack carried = menu.getCarried();
-        boolean carriedBundle = BundleStacks.isSingleNonEmptyBundle(carried);
+        boolean allowEmptyCarried = !dump && BadgeData.hasBadge(carried);
+        boolean carriedBundle = allowEmptyCarried
+                ? BundleStacks.isSingleBundle(carried)
+                : BundleStacks.isSingleNonEmptyBundle(carried);
         var carriedStorage = carriedBundle ? Optional.<ItemInteractionsCompat.StorageInfo>empty()
-                : ItemInteractionsCompat.storage(carried, client.player);
+                : ItemInteractionsCompat.storage(carried, client.player, allowEmptyCarried);
         boolean carriedPortable = carriedBundle || carriedStorage.isPresent();
         ItemStack hoveredStack = hovered.slot().getItem();
         if (dump && carriedPortable && hovered.slot().allowModification(client.player)
@@ -235,11 +239,14 @@ public final class BundleKeyActions {
             return storageTransferTarget(client, hovered, menu, carried, carriedStorage.get(), true, lockedSlots,
                     ignoreDurability, dump);
         }
-        if (BundleStacks.isSingleNonEmptyBundle(hoveredStack)) {
+        boolean allowEmptyHovered = !dump && BadgeData.hasBadge(hoveredStack);
+        if (allowEmptyHovered
+                ? BundleStacks.isSingleBundle(hoveredStack)
+                : BundleStacks.isSingleNonEmptyBundle(hoveredStack)) {
             return bundleTransferTarget(client, hovered, menu, hoveredStack, false, lockedSlots, ignoreDurability, dump);
         }
         if (hovered.slot().allowModification(client.player)) {
-            var hoveredStorage = ItemInteractionsCompat.storage(hoveredStack, client.player);
+            var hoveredStorage = ItemInteractionsCompat.storage(hoveredStack, client.player, allowEmptyHovered);
             if (hoveredStorage.isPresent()) {
                 return storageTransferTarget(client, hovered, menu, hoveredStack, hoveredStorage.get(), false,
                         lockedSlots, ignoreDurability, dump);

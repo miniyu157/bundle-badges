@@ -1,5 +1,6 @@
 package dev.bundlebadges.network;
 
+import dev.bundlebadges.badge.BadgeData;
 import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.compat.ItemInteractionsCompat;
 import dev.bundlebadges.gathering.BundleDumping;
@@ -97,7 +98,8 @@ public final class GatherNetworking {
     private static Reply gather(ServerPlayer player, BundleHolder holder, Slot anchor, Slot bundleSlot,
                                 long lockedSlots, boolean ignoreDurability) {
         ItemStack target = holder.stack();
-        if (!BundleStacks.isSingleNonEmptyBundle(target)) {
+        if (!BundleStacks.isSingleBundle(target)
+                || target.get(DataComponents.BUNDLE_CONTENTS).isEmpty() && !BadgeData.hasBadge(target)) {
             return Reply.rejected(INVALID);
         }
         AbstractContainerMenu menu = player.containerMenu;
@@ -109,7 +111,7 @@ public final class GatherNetworking {
         List<ItemStack> before = sourceSlots.stream().map(Slot::getItem).toList();
         BundleContents current = target.get(DataComponents.BUNDLE_CONTENTS);
         var planned = BundleGathering.plan(current, ItemInteractionsCompat.maxBundleWeight(target), before,
-                ignoreDurability);
+                ignoreDurability, false, BadgeData.badgeStack(target));
         if (planned.isEmpty()) {
             return Reply.rejected(INVALID);
         }
@@ -199,7 +201,8 @@ public final class GatherNetworking {
         }
         AbstractContainerMenu menu = player.containerMenu;
         BundleHolder holder = request.carried() ? BundleHolder.carried(menu) : BundleHolder.of(anchor);
-        var storage = ItemInteractionsCompat.storage(holder.stack(), player).orElse(null);
+        var storage = ItemInteractionsCompat.storage(holder.stack(), player,
+                !request.dump() && BadgeData.hasBadge(holder.stack())).orElse(null);
         if (storage == null) {
             return Reply.rejected(invalid);
         }
@@ -227,9 +230,9 @@ public final class GatherNetworking {
         List<ItemStack> before = sourceSlots.stream().map(Slot::getItem).toList();
         return switch (storage.kind()) {
             case CONTAINER -> {
-                ItemContainerContents current = target.get(DataComponents.CONTAINER);
+                ItemContainerContents current = target.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
                 var planned = BundleGathering.planContainer(current, storage.capacity(), storage.mayPlace(), before,
-                        ignoreDurability);
+                        ignoreDurability, BadgeData.badgeStack(target));
                 if (planned.isEmpty()) {
                     yield Reply.rejected(INVALID);
                 }
@@ -416,7 +419,7 @@ public final class GatherNetworking {
         }
         ItemStack carriedStack = menu.getCarried();
         ItemStack hoveredStack = anchor.getItem();
-        Endpoint carried = classifyEndpoint(carriedStack, player, false);
+        Endpoint carried = classifyEndpoint(carriedStack, player, !request.dump() && BadgeData.hasBadge(carriedStack));
         Endpoint hovered = classifyEndpoint(hoveredStack, player, false);
         if (carried == null || hovered == null || blockedEnderTransfer(player, anchor, carried, hovered)) {
             return Reply.rejected(invalid);
@@ -431,7 +434,7 @@ public final class GatherNetworking {
         }
         int beforeSourceCount = totalCount(sourceSlots);
         PlannedTransfer plan = planPortable(source, receiver, sourceSlots, enderChest, request.ignoreDurability(),
-                partialFirst, false);
+                partialFirst, false, request.dump() ? ItemStack.EMPTY : BadgeData.badgeStack(receiver.stack()));
         if (plan == null) {
             return Reply.rejected(invalid);
         }
@@ -489,7 +492,7 @@ public final class GatherNetworking {
         int beforeSourceCount = totalCount(sourceSlots);
         if (request.dumpAll()) {
             PlannedTransfer plan = planPortable(carried, hovered, sourceSlots, enderChest, request.ignoreDurability(),
-                    false, true);
+                    false, true, ItemStack.EMPTY);
             if (plan == null || plan.outcome() == PortableTransfer.Outcome.NOTHING_MATCHED) {
                 return Reply.rejected(DUMP_INVALID);
             }
@@ -505,7 +508,7 @@ public final class GatherNetworking {
                     materialized, true, "bundle_badges.message.dump_all_partial");
         }
         PlannedTransfer plan = planPortable(carried, hovered, sourceSlots, enderChest, request.ignoreDurability(),
-                false, false);
+                false, false, ItemStack.EMPTY);
         if (plan == null) {
             return Reply.rejected(DUMP_INVALID);
         }
@@ -542,7 +545,8 @@ public final class GatherNetworking {
     private static boolean canDumpAll(Endpoint carried, Endpoint hovered, List<ItemStack> sourceSlots,
                                       Container enderChest, Slot anchor, int beforeSourceCount,
                                       boolean ignoreDurability) {
-        PlannedTransfer allPlan = planPortable(carried, hovered, sourceSlots, enderChest, ignoreDurability, false, true);
+        PlannedTransfer allPlan = planPortable(carried, hovered, sourceSlots, enderChest, ignoreDurability, false, true,
+                ItemStack.EMPTY);
         if (allPlan == null || allPlan.outcome() != PortableTransfer.Outcome.TRANSFERRED
                 && allPlan.outcome() != PortableTransfer.Outcome.PARTIAL) {
             return false;
@@ -552,7 +556,7 @@ public final class GatherNetworking {
 
     private static PlannedTransfer planPortable(Endpoint source, Endpoint receiver, List<ItemStack> sourceSlots,
                                                 Container enderChest, boolean ignoreDurability, boolean partialFirst,
-                                                boolean matchAll) {
+                                                boolean matchAll, ItemStack emptyMatchSeed) {
         if (receiver.isBundle()) {
             BundleContents currentReceiver = receiver.stack().get(DataComponents.BUNDLE_CONTENTS);
             var readReceiver = PortableTransfer.readBundle(currentReceiver);
@@ -561,7 +565,8 @@ public final class GatherNetworking {
             }
             int beforeReceiverCount = totalCount(readReceiver.get());
             var planned = PortableTransfer.planIntoBundle(sourceSlots, currentReceiver,
-                    ItemInteractionsCompat.maxBundleWeight(receiver.stack()), ignoreDurability, partialFirst, matchAll);
+                    ItemInteractionsCompat.maxBundleWeight(receiver.stack()), ignoreDurability, partialFirst, matchAll,
+                    emptyMatchSeed);
             if (planned.isEmpty()) {
                 return null;
             }
@@ -576,7 +581,7 @@ public final class GatherNetworking {
         int beforeReceiverCount = totalCount(currentReceiverSlots);
         int maxStack = receiver.isEnderChest() ? enderChest.getMaxStackSize() : Integer.MAX_VALUE;
         var planned = PortableTransfer.planIntoSlots(sourceSlots, currentReceiverSlots, maxStack,
-                receiver.storage().mayPlace(), ignoreDurability, partialFirst, matchAll);
+                receiver.storage().mayPlace(), ignoreDurability, partialFirst, matchAll, emptyMatchSeed);
         if (planned.isEmpty() || planned.get().receiverSlots().size() != currentReceiverSlots.size()) {
             return null;
         }
