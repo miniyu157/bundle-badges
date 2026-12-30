@@ -50,6 +50,7 @@
   "bundle_badges.error.invalid_badge": "Non-empty containers, items that cannot be stored in containers (such as shulker boxes), and items with a badge cannot be used as badges.",
   "bundle_badges.error.no_space": "Not enough inventory space to return the previous badge.",
   "bundle_badges.error.invalid": "Cannot edit a badge in this slot.",
+  "bundle_badges.error.world_invalid": "Cannot edit this shulker box's badge.",
   "bundle_badges.error.unsupported": "Badge editing requires Bundle Badges on the server and Survival or Adventure mode.",
   "bundle_badges.error.sort_invalid": "Cannot sort this bundle.",
   "bundle_badges.error.sort_unsupported": "Bundle sorting is only available in Survival or Adventure mode.",

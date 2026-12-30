@@ -5,19 +5,25 @@ import static dev.bundlebadges.test.TestSupport.same;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.TransmuteRecipe;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 
 public final class ShulkerBadgeTest {
     private ShulkerBadgeTest() {
@@ -29,6 +35,8 @@ public final class ShulkerBadgeTest {
             persistence(item);
         }
         dropBoundaries();
+        placementAndSync();
+        worldExchanges();
     }
 
     private static ItemStack marker() {
@@ -133,5 +141,208 @@ public final class ShulkerBadgeTest {
         check(!stacked.has(BadgeData.COMPONENT), "Custom stacked drops do not duplicate badges");
         ShulkerBadgeDrops.copyBadge(null, List.of(drop));
         check(!drop.has(BadgeData.COMPONENT), "Missing block entity creates no badge");
+    }
+
+    private static void placementAndSync() {
+        for (Direction shulkerFacing : Direction.values()) {
+            for (Direction nearestLooking : Direction.values()) {
+                Direction preferred = nearestLooking.getOpposite();
+                ShulkerBadgePlacement resolved = ShulkerBadgePlacement.resolve(
+                        shulkerFacing, nearestLooking, Direction.UP);
+                check(resolved.face() != shulkerFacing.getOpposite(),
+                        "Badge face must never land on the bottom of the shulker box");
+                Direction expected = preferred == shulkerFacing.getOpposite() ? shulkerFacing : preferred;
+                check(resolved.face() == expected,
+                        "Badge face follows nearest looking opposite unless it hits the bottom");
+                check(resolved.facing() == Direction.NORTH,
+                        "Non-horizontal facing normalizes to NORTH");
+            }
+        }
+        for (Direction shulkerFacing : Direction.values()) {
+            Direction bottom = shulkerFacing.getOpposite();
+            ShulkerBadgePlacement clickedBottom = ShulkerBadgePlacement.forClickedFace(bottom, Direction.EAST);
+            Direction expectedFacing = bottom.getAxis().isHorizontal() ? Direction.NORTH : Direction.EAST;
+            check(clickedBottom.face() == bottom && clickedBottom.facing() == expectedFacing,
+                    "Clicking the bottom face explicitly preserves the bottom face and normalizes facing");
+            check(ShulkerBadgePlacement.effectiveFace(shulkerFacing, clickedBottom.face()) == bottom,
+                    "Effective face honors an explicitly stored bottom face");
+            check(ShulkerBadgePlacement.effectiveFace(shulkerFacing, null) == shulkerFacing,
+                    "Missing stored face still falls back to the shulker lid face");
+            for (Direction face : Direction.values()) {
+                check(ShulkerBadgePlacement.isOnBase(shulkerFacing, face) == (face == bottom),
+                        "Only the shulker bottom face counts as anchored to the stationary base");
+            }
+        }
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            ShulkerBadgePlacement resolved = ShulkerBadgePlacement.resolve(Direction.UP, Direction.DOWN, facing);
+            check(resolved.face() == Direction.UP && resolved.facing() == facing,
+                    "Horizontal facing is preserved on resolve");
+        }
+
+        var registry = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        ShulkerBadgePlacement horizontalA = new ShulkerBadgePlacement(Direction.EAST, Direction.WEST);
+        ShulkerBadgePlacement horizontalB = ShulkerBadgePlacement.forClickedFace(Direction.EAST, Direction.SOUTH);
+        check(horizontalA.facing() == Direction.NORTH && horizontalA.equals(horizontalB),
+                "Horizontal faces normalize facing to NORTH so player angle does not cause spurious changes");
+        TagValueOutput horizontalOutput = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registry);
+        ShulkerBadgePlacement.save(horizontalOutput, horizontalA);
+        CompoundTag horizontalTag = horizontalOutput.buildResult();
+        check(horizontalTag.contains(ShulkerBadgePlacement.FACE_KEY)
+                        && !horizontalTag.contains(ShulkerBadgePlacement.FACING_KEY),
+                "Horizontal face save omits facing key");
+
+        ShulkerBadgePlacement original = new ShulkerBadgePlacement(Direction.UP, Direction.WEST);
+        TagValueOutput savedOutput = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registry);
+        ShulkerBadgePlacement.save(savedOutput, original);
+        CompoundTag savedTag = savedOutput.buildResult();
+        check(savedTag.contains(ShulkerBadgePlacement.FACING_KEY), "Vertical face save includes facing key");
+        ShulkerBadgePlacement loaded = ShulkerBadgePlacement.load(
+                TagValueInput.create(ProblemReporter.DISCARDING, registry, savedTag));
+        check(original.equals(loaded), "Placement round-trips through ValueOutput/ValueInput");
+        check(ShulkerBadgePlacement.load(
+                TagValueInput.create(ProblemReporter.DISCARDING, registry, new CompoundTag())) == null,
+                "Missing placement keys load as null");
+        CompoundTag nonHorizontalTag = new CompoundTag();
+        nonHorizontalTag.putString(ShulkerBadgePlacement.FACE_KEY, Direction.UP.getSerializedName());
+        nonHorizontalTag.putString(ShulkerBadgePlacement.FACING_KEY, Direction.DOWN.getSerializedName());
+        ShulkerBadgePlacement normalized = ShulkerBadgePlacement.load(
+                TagValueInput.create(ProblemReporter.DISCARDING, registry, nonHorizontalTag));
+        check(normalized != null && normalized.face() == Direction.UP && normalized.facing() == Direction.NORTH,
+                "Non-horizontal stored facing falls back to NORTH");
+
+        ItemStack source = BadgeExchange.plan(filled(Items.SHULKER_BOX), marker(), List.of(), -1).orElseThrow().target();
+        var state = ((BlockItem) Items.SHULKER_BOX).getBlock().defaultBlockState();
+        var serverEntity = new ShulkerBoxBlockEntity(BlockPos.ZERO, state);
+        serverEntity.applyComponentsFromItemStack(source);
+
+        CompoundTag updateTag = new CompoundTag();
+        ShulkerBadgePlacement.writeUpdateTag(updateTag, serverEntity, original, registry);
+        check(!updateTag.contains("Items"), "Update tag never leaks shulker contents under Items");
+        CompoundTag horizontalUpdateTag = new CompoundTag();
+        ShulkerBadgePlacement.writeUpdateTag(horizontalUpdateTag, serverEntity, horizontalA, registry);
+        check(horizontalUpdateTag.contains(ShulkerBadgePlacement.FACE_KEY)
+                        && !horizontalUpdateTag.contains(ShulkerBadgePlacement.FACING_KEY),
+                "Horizontal face update tag omits facing key");
+        CompoundTag components = updateTag.getCompound("components").orElseThrow();
+        check(!components.contains("minecraft:container"), "Update tag omits container contents component");
+        check(!components.contains("minecraft:custom_name"), "Update tag omits custom name component");
+
+        var clientEntity = new ShulkerBoxBlockEntity(BlockPos.ZERO, state);
+        clientEntity.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registry, updateTag));
+        same(clientEntity.components().get(BadgeData.COMPONENT).create(), marker(),
+                "Client block entity restores synced badge component");
+        check(original.equals(ShulkerBadgePlacement.load(
+                TagValueInput.create(ProblemReporter.DISCARDING, registry, updateTag))),
+                "Update tag carries badge placement");
+
+        CompoundTag existingTag = new CompoundTag();
+        CompoundTag existingComponents = new CompoundTag();
+        existingComponents.putString("minecraft:custom_name", "\"Keep\"");
+        existingTag.put("components", existingComponents);
+        ShulkerBadgePlacement.writeUpdateTag(existingTag, serverEntity, original, registry);
+        CompoundTag mergedComponents = existingTag.getCompound("components").orElseThrow();
+        check(mergedComponents.contains("minecraft:custom_name") && mergedComponents.contains("bundle_badges:badge"),
+                "Merging into existing components preserves existing entries");
+
+        var emptyEntity = new ShulkerBoxBlockEntity(BlockPos.ZERO, state);
+        CompoundTag emptyUpdateTag = new CompoundTag();
+        ShulkerBadgePlacement.writeUpdateTag(emptyUpdateTag, emptyEntity, original, registry);
+        check(emptyUpdateTag.isEmpty(), "Unbadged shulker produces an empty update tag");
+        clientEntity.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registry, emptyUpdateTag));
+        check(!clientEntity.components().has(BadgeData.COMPONENT),
+                "Loading an empty update tag clears any previously synced badge");
+    }
+
+    private static void worldExchanges() {
+        ItemStack badge = marker();
+        ItemStackTemplate badgeTemplate = ItemStackTemplate.fromNonEmptyStack(badge);
+
+        // Set from single item (hand empties)
+        ItemStack single = badge.copy();
+        var setSingle = BadgeExchange.planForBlock(null, single, List.of(single.copy()), 0).orElseThrow();
+        same(setSingle.badge().create(), badge, "Single-item world set stores badge metadata");
+        check(setSingle.hand().isEmpty() && setSingle.inventory().getFirst().isEmpty(),
+                "Single-item world set empties the main hand slot");
+
+        // Set from stack (count decreases by 1)
+        ItemStack emeralds = new ItemStack(Items.EMERALD, 5);
+        var setStack = BadgeExchange.planForBlock(null, emeralds, List.of(emeralds.copy()), 0).orElseThrow();
+        same(setStack.badge().create(), new ItemStack(Items.EMERALD), "Stack world set takes one item as badge");
+        check(setStack.hand().getCount() == 4 && setStack.inventory().getFirst().getCount() == 4,
+                "Stack world set decrements main hand count by one");
+
+        // Retrieve with empty hand
+        var retrieve = BadgeExchange.planForBlock(badgeTemplate, ItemStack.EMPTY, List.of(ItemStack.EMPTY), 0).orElseThrow();
+        check(retrieve.badge() == null, "Empty-hand world interact clears the badge");
+        same(retrieve.hand(), badge, "Empty-hand world interact returns the badge to main hand");
+        same(retrieve.inventory().getFirst(), badge, "Empty-hand world interact writes returned badge to selected slot");
+
+        // Retrieve from unbadged shulker
+        var noop = BadgeExchange.planForBlock(null, ItemStack.EMPTY, List.of(ItemStack.EMPTY), 0).orElseThrow();
+        check(noop.badge() == null && noop.hand().isEmpty(), "Empty-hand interact on unbadged shulker creates no item");
+
+        // Swap with 1 item when inventory is completely full (succeeds in-place)
+        ItemStack stone = new ItemStack(Items.STONE, 64);
+        ItemStack oneEmerald = new ItemStack(Items.EMERALD);
+        var swapSingleFull = BadgeExchange.planForBlock(badgeTemplate, oneEmerald, List.of(oneEmerald.copy(), stone), 0)
+                .orElseThrow();
+        same(swapSingleFull.badge().create(), oneEmerald, "Single-item swap sets new badge even when full");
+        same(swapSingleFull.hand(), badge, "Single-item swap returns old badge to main hand");
+        same(swapSingleFull.inventory().get(0), badge, "Single-item swap updates selected slot");
+        same(swapSingleFull.inventory().get(1), stone, "Single-item swap leaves other slots untouched");
+
+        // Swap with stack of different item when full (rejected) vs with free slot (returns old badge to inventory)
+        List<ItemStack> fullInv = List.of(emeralds.copy(), stone.copy());
+        check(BadgeExchange.planForBlock(badgeTemplate, emeralds, fullInv, 0).isEmpty(),
+                "Stack swap with different item is rejected when inventory is full");
+        same(fullInv.get(0), emeralds, "Rejected world swap preserves main hand");
+        same(fullInv.get(1), stone, "Rejected world swap preserves other slots");
+
+        var swapStackSpace = BadgeExchange.planForBlock(badgeTemplate, emeralds, List.of(emeralds.copy(), ItemStack.EMPTY), 0)
+                .orElseThrow();
+        same(swapStackSpace.badge().create(), new ItemStack(Items.EMERALD), "Stack swap sets new badge");
+        check(swapStackSpace.hand().getCount() == 4 && swapStackSpace.inventory().get(0).getCount() == 4,
+                "Stack swap decrements main hand count by one");
+        same(swapStackSpace.inventory().get(1), badge, "Stack swap returns old badge to free inventory slot");
+
+        // Swap with stack of identical item when full (net-0 count change, supports moving face when full)
+        ItemStack badgeStack = new ItemStack(Items.EMERALD, 64);
+        var sameStackTemplate = ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.EMERALD));
+        var swapIdenticalFull = BadgeExchange.planForBlock(sameStackTemplate, badgeStack, List.of(badgeStack.copy(), stone), 0)
+                .orElseThrow();
+        same(swapIdenticalFull.badge().create(), new ItemStack(Items.EMERALD), "Identical stack swap keeps badge");
+        check(swapIdenticalFull.hand().getCount() == 64 && swapIdenticalFull.inventory().get(0).getCount() == 64,
+                "Identical stack swap succeeds with net-zero count change even at max stack size");
+
+        // Reject invalid badge items
+        check(BadgeExchange.planForBlock(null, filled(Items.SHULKER_BOX), List.of(ItemStack.EMPTY), 0).isEmpty(),
+                "Filled shulker box cannot be set as world badge");
+        ItemStack badgedTarget = BadgeExchange.plan(new ItemStack(Items.SHULKER_BOX), badge, List.of(), -1)
+                .orElseThrow().target();
+        check(BadgeExchange.planForBlock(null, badgedTarget, List.of(ItemStack.EMPTY), 0).isEmpty(),
+                "Badged item cannot be set as world badge");
+
+        // applyBadgeComponent preserves other components on set and remove
+        var state = ((BlockItem) Items.SHULKER_BOX).getBlock().defaultBlockState();
+        var shulker = new ShulkerBoxBlockEntity(BlockPos.ZERO, state);
+        ItemStack named = filled(Items.SHULKER_BOX);
+        CompoundTag customTag = new CompoundTag();
+        customTag.putString("marker", "keep");
+        named.set(DataComponents.CUSTOM_DATA, CustomData.of(customTag));
+        shulker.applyComponentsFromItemStack(named);
+        ShulkerBadgePlacement.applyBadgeComponent(shulker, badgeTemplate);
+        same(shulker.components().get(BadgeData.COMPONENT).create(), badge,
+                "applyBadgeComponent sets badge component on block entity");
+        check(shulker.components().get(DataComponents.CUSTOM_DATA).equals(named.get(DataComponents.CUSTOM_DATA)),
+                "applyBadgeComponent preserves existing custom data when setting badge");
+        check(shulker.collectComponents().get(DataComponents.CUSTOM_NAME).equals(named.get(DataComponents.CUSTOM_NAME)),
+                "applyBadgeComponent preserves existing custom name when setting badge");
+        ShulkerBadgePlacement.applyBadgeComponent(shulker, null);
+        check(!shulker.components().has(BadgeData.COMPONENT),
+                "applyBadgeComponent removes badge component when null");
+        check(shulker.components().get(DataComponents.CUSTOM_DATA).equals(named.get(DataComponents.CUSTOM_DATA)),
+                "applyBadgeComponent preserves existing custom data when clearing badge");
+        check(shulker.collectComponents().get(DataComponents.CUSTOM_NAME).equals(named.get(DataComponents.CUSTOM_NAME)),
+                "applyBadgeComponent preserves existing custom name when clearing badge");
     }
 }

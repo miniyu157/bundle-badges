@@ -50,6 +50,7 @@
   "bundle_badges.error.invalid_badge": "非空容器、潜影盒等不能放入容器的物品，以及已有角标的物品不能作为角标",
   "bundle_badges.error.no_space": "背包空间不足，无法归还原角标物品",
   "bundle_badges.error.invalid": "无法在此槽位编辑角标",
+  "bundle_badges.error.world_invalid": "无法编辑此潜影盒的角标",
   "bundle_badges.error.unsupported": "角标编辑需要服务端安装 Bundle Badges，且玩家处于生存或冒险模式",
   "bundle_badges.error.sort_invalid": "无法整理此收纳袋",
   "bundle_badges.error.sort_unsupported": "收纳袋整理仅在生存或冒险模式下可用",

@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "dev.bundlebadges.mixin",
+  "compatibilityLevel": "${mixin_compatibility_level}",
+  "mixins": [
+    "BlockEntityMixin",
+    "BlockItemMixin",
+    "ShulkerBoxBlockEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

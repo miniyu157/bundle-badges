@@ -6,10 +6,13 @@
     "ContainerScreenAccess",
     "KeyboardHandlerMixin",
     "MouseHandlerMixin",
+    "MultiPlayerGameModeMixin",
     "BundlePreviewMixin",
     "BundleTooltipAccess",
     "ItemInteractionsBundleMixin",
-    "ItemInteractionsPreviewMixin"
+    "ItemInteractionsPreviewMixin",
+    "ShulkerBoxRendererMixin",
+    "ShulkerBoxRenderStateMixin"
   ],
   "injectors": {
     "defaultRequire": 1

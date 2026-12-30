@@ -1,8 +1,10 @@
 package dev.bundlebadges.client.platform;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.bundlebadges.client.mixin.ContainerScreenAccess;
 import java.util.List;
 import java.util.function.BiConsumer;
+import org.joml.Quaternionfc;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -71,6 +73,14 @@ public final class ClientPlatform {
         /*graphics.tooltip(font, components, x, y, positioner, style, false);
         *///? } else {
         /*graphics.tooltip(font, components, x, y, positioner, style);
+        *///? }
+    }
+
+    public static void rotate(PoseStack poseStack, Quaternionfc rotation) {
+        //? if >=26.3 {
+        poseStack.rotate(rotation);
+        //? } else {
+        /*poseStack.mulPose(rotation);
         *///? }
     }
 

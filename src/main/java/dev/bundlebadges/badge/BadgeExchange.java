@@ -10,6 +10,9 @@ public final class BadgeExchange {
     public record Plan(ItemStack target, ItemStack carried, List<ItemStack> inventory) {
     }
 
+    public record BlockPlan(ItemStackTemplate badge, ItemStack hand, List<ItemStack> inventory) {
+    }
+
     private BadgeExchange() {
     }
 
@@ -40,6 +43,35 @@ public final class BadgeExchange {
             }
         }
         return Optional.of(new Plan(result, cursor, List.copyOf(storage)));
+    }
+
+    public static Optional<BlockPlan> planForBlock(ItemStackTemplate currentBadge, ItemStack mainHand,
+                                                   List<ItemStack> inventory, int selectedSlot) {
+        if ((!mainHand.isEmpty() && !BadgeData.canUseAsBadge(mainHand))
+                || selectedSlot < 0 || selectedSlot >= inventory.size()) {
+            return Optional.empty();
+        }
+        ItemStack hand = mainHand.copy();
+        List<ItemStack> storage = new ArrayList<>(inventory.size());
+        inventory.forEach(stack -> storage.add(stack.copy()));
+        ItemStackTemplate nextBadge = null;
+        if (!hand.isEmpty()) {
+            nextBadge = ItemStackTemplate.fromNonEmptyStack(hand.copyWithCount(1));
+            hand.shrink(1);
+        }
+        if (currentBadge != null) {
+            ItemStack returned = currentBadge.create();
+            if (hand.isEmpty()) {
+                hand = returned;
+            } else if (ItemStack.isSameItemSameComponents(hand, returned)
+                    && hand.getCount() < hand.getMaxStackSize()) {
+                hand.grow(1);
+            } else if (!returnToInventory(storage, returned, selectedSlot)) {
+                return Optional.empty();
+            }
+        }
+        storage.set(selectedSlot, hand.copy());
+        return Optional.of(new BlockPlan(nextBadge, hand, List.copyOf(storage)));
     }
 
     private static boolean returnToInventory(List<ItemStack> inventory, ItemStack returned, int excludedSlot) {

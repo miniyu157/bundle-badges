@@ -5,6 +5,7 @@ import dev.bundlebadges.client.config.BuildInfoTest;
 import dev.bundlebadges.client.config.ClientConfigTest;
 import dev.bundlebadges.client.preview.BundleWeightHintsTest;
 import dev.bundlebadges.client.preview.SelectedItemDetailsTest;
+import dev.bundlebadges.client.shulker.ShulkerBadgeLayoutTest;
 
 public final class ClientTests {
     private ClientTests() {
@@ -17,5 +18,6 @@ public final class ClientTests {
         TestSupport.runSuite("Bundle weight hint", BundleWeightHintsTest::run);
         TestSupport.runSuite("Client config", ClientConfigTest::run);
         TestSupport.runSuite("Bundle key chords", BundleKeyActionsTest::run);
+        TestSupport.runSuite("Shulker badge layout", ShulkerBadgeLayoutTest::run);
     }
 }

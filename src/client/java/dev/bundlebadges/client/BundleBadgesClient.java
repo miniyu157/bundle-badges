@@ -16,6 +16,7 @@ public final class BundleBadgesClient implements ClientModInitializer {
         KeyBindings.initialize();
         ScreenErrorMessage.initialize();
         BadgeInput.initialize();
+        WorldBadgeInput.initialize();
         BundleKeyActions.initialize();
         ExtractItemDecorationsCallback.EVENT.register((graphics, font, stack, x, y) -> {
             var badge = stack.get(BadgeData.COMPONENT);

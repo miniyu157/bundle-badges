@@ -61,7 +61,7 @@ processResources {
         into 'META-INF/bundle_badges'
     }
 
-    filesMatching(['fabric.mod.json', 'bundle_badges.client.mixins.json']) {
+    filesMatching(['fabric.mod.json', 'bundle_badges.mixins.json', 'bundle_badges.client.mixins.json']) {
         expand(metadata) {
             escapeBackslash = true
         }
@@ -150,11 +150,13 @@ abstract class VerifyModJar extends DefaultTask {
             } else if (info.version != 'dev' || info.release) {
                 throw new GradleException("Missing Git metadata in ${archive.get().asFile.name}")
             }
+            def commonMixins = json('bundle_badges.mixins.json')
             def mixins = json('bundle_badges.client.mixins.json')
             if (mod.version != expected.version || mod.depends.minecraft != expected.minecraft_dependency
                     || mod.depends.fabricloader != expected.loader_dependency
                     || mod.depends.'fabric-api' != expected.fabric_api_dependency
                     || mod.depends.java != ">=${expected.java_version}"
+                    || commonMixins.compatibilityLevel != expected.mixin_compatibility_level
                     || mixins.compatibilityLevel != expected.mixin_compatibility_level) {
                 throw new GradleException("Incorrect version metadata in ${archive.get().asFile.name}")
             }

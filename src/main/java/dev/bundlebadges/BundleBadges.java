@@ -5,6 +5,7 @@ import dev.bundlebadges.badge.ShulkerBadgeDrops;
 import dev.bundlebadges.network.BadgeNetworking;
 import dev.bundlebadges.network.GatherNetworking;
 import dev.bundlebadges.network.SortNetworking;
+import dev.bundlebadges.network.WorldBadgeNetworking;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -22,6 +23,7 @@ public final class BundleBadges implements ModInitializer {
     public void onInitialize() {
         BadgeData.initialize();
         BadgeNetworking.initialize();
+        WorldBadgeNetworking.initialize();
         SortNetworking.initialize();
         GatherNetworking.initialize();
         ShulkerBadgeDrops.initialize();

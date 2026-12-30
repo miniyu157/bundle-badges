@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 
 public final class BadgeNetworking {
     private static final String INVALID = "bundle_badges.error.invalid";
@@ -41,7 +42,8 @@ public final class BadgeNetworking {
             return error;
         }
         AbstractContainerMenu menu = player.containerMenu;
-        if (!SlotRequests.matches(player, request.carried(), menu.getCarried())) {
+        ItemStack carried = menu.getCarried();
+        if (!SlotRequests.matches(player, request.carried(), carried)) {
             return SlotRequests.STALE;
         }
         Slot slot = menu.getSlot(request.slotId());
@@ -49,13 +51,21 @@ public final class BadgeNetworking {
         if (!BadgeTarget.is(target) || target.getCount() != 1) {
             return INVALID;
         }
-        if (!menu.getCarried().isEmpty() && !BadgeData.canUseAsBadge(menu.getCarried())) {
+        if (!carried.isEmpty() && !BadgeData.canUseAsBadge(carried)) {
             return "bundle_badges.error.invalid_badge";
+        }
+        ItemStackTemplate currentBadge = target.get(BadgeData.COMPONENT);
+        if (carried.isEmpty() && currentBadge == null) {
+            return "";
+        }
+        if (!carried.isEmpty() && currentBadge != null
+                && ItemStack.isSameItemSameComponents(currentBadge.create(), carried)) {
+            return "";
         }
         Inventory inventory = player.getInventory();
         List<ItemStack> items = inventory.getNonEquipmentItems();
         int excludedSlot = slot.container == inventory ? slot.getContainerSlot() : -1;
-        var planned = BadgeExchange.plan(target, menu.getCarried(), items, excludedSlot);
+        var planned = BadgeExchange.plan(target, carried, items, excludedSlot);
         if (planned.isEmpty()) {
             return "bundle_badges.error.no_space";
         }

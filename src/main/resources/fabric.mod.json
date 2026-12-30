@@ -35,6 +35,7 @@
     ]
   },
   "mixins": [
+    "bundle_badges.mixins.json",
     {
       "config": "bundle_badges.client.mixins.json",
       "environment": "client"
