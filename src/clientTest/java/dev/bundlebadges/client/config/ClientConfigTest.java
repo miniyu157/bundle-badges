@@ -16,14 +16,15 @@ public final class ClientConfigTest {
         Path path = directory.resolve("bundle_badges.json");
         try {
             ClientConfig.load(path);
-            check(allEnabled(), "Missing config enables all features");
+            check(allDefaults(), "Missing config restores all defaults");
             Files.writeString(path, "{\"selectedItemDetails\":false}");
             ClientConfig.load(path);
-            check(optionsMatch(true, true, true, true, false, true, true), "Absent fields default to enabled without changing saved choices");
+            check(optionsMatch(true, true, false, true, true, false, true, true), "Absent fields default without changing saved choices");
             ClientConfig.save(path);
             var saved = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
             check(saved.get("badges").getAsBoolean()
                             && saved.get("worldShulkerBadges").getAsBoolean()
+                            && !saved.get("shulkerBadgeOnLid").getAsBoolean()
                             && saved.get("bundleSorting").getAsBoolean()
                             && saved.get("bundleGathering").getAsBoolean()
                             && saved.get("ignoreDurability").getAsBoolean()
@@ -31,57 +32,62 @@ public final class ClientConfigTest {
                             && saved.get("bundleWeightHints").getAsBoolean(),
                     "Saving writes every option");
             // Verify all-false and each single-option toggle independently survive save/reload.
-            for (int bit = -1; bit < 7; bit++) {
+            for (int bit = -1; bit < 8; bit++) {
                 boolean badges = bit == 0;
                 boolean worldShulkerBadges = bit == 1;
-                boolean sorting = bit == 2;
-                boolean gathering = bit == 3;
-                boolean details = bit == 4;
-                boolean weightHints = bit == 5;
-                boolean ignoreDurability = bit == 6;
+                boolean shulkerBadgeOnLid = bit == 2;
+                boolean sorting = bit == 3;
+                boolean gathering = bit == 4;
+                boolean details = bit == 5;
+                boolean weightHints = bit == 6;
+                boolean ignoreDurability = bit == 7;
                 Files.writeString(path, "{\"badges\":" + badges
                         + ",\"worldShulkerBadges\":" + worldShulkerBadges
+                        + ",\"shulkerBadgeOnLid\":" + shulkerBadgeOnLid
                         + ",\"bundleSorting\":" + sorting
                         + ",\"bundleGathering\":" + gathering + ",\"selectedItemDetails\":" + details
                         + ",\"bundleWeightHints\":" + weightHints
                         + ",\"ignoreDurability\":" + ignoreDurability + "}");
                 ClientConfig.load(path);
-                check(optionsMatch(badges, worldShulkerBadges, sorting, gathering, details, weightHints, ignoreDurability),
+                check(optionsMatch(badges, worldShulkerBadges, shulkerBadgeOnLid, sorting, gathering, details, weightHints, ignoreDurability),
                         "Each option loads independently");
                 ClientConfig.save(path);
                 ClientConfig.load(path);
-                check(optionsMatch(badges, worldShulkerBadges, sorting, gathering, details, weightHints, ignoreDurability),
+                check(optionsMatch(badges, worldShulkerBadges, shulkerBadgeOnLid, sorting, gathering, details, weightHints, ignoreDurability),
                         "Each option survives save and reload");
             }
             for (String invalid : new String[]{"{", "[]", "{\"badges\":\"false\"}",
                     "{\"worldShulkerBadges\":1}",
+                    "{\"shulkerBadgeOnLid\":\"true\"}",
                     "{\"badges\":false,\"bundleSorting\":0,\"selectedItemDetails\":0}"}) {
                 Files.writeString(path, invalid);
                 ClientConfig.load(path);
-                check(allEnabled(), "Invalid config restores all defaults");
+                check(allDefaults(), "Invalid config restores all defaults");
                 ClientConfig.save(path);
                 check(Files.readString(path).equals(invalid), "Invalid config is not overwritten");
             }
             Files.writeString(path, "{}");
             ClientConfig.load(path);
-            check(allEnabled(), "Absent fields restore enabled defaults");
+            check(allDefaults(), "Absent fields restore defaults");
             ClientConfig.save(path);
             ClientConfig.load(path);
-            check(allEnabled(), "Defaults can be saved after repairing a malformed config");
+            check(allDefaults(), "Defaults can be saved after repairing a malformed config");
         } finally {
             Files.deleteIfExists(path);
             Files.deleteIfExists(directory);
         }
     }
 
-    private static boolean allEnabled() {
-        return optionsMatch(true, true, true, true, true, true, true);
+    private static boolean allDefaults() {
+        return optionsMatch(true, true, false, true, true, true, true, true);
     }
 
-    private static boolean optionsMatch(boolean badges, boolean worldShulkerBadges, boolean sorting, boolean gathering,
-                                        boolean details, boolean weightHints, boolean ignoreDurability) {
+    private static boolean optionsMatch(boolean badges, boolean worldShulkerBadges, boolean shulkerBadgeOnLid,
+                                        boolean sorting, boolean gathering, boolean details, boolean weightHints,
+                                        boolean ignoreDurability) {
         return ClientConfig.badgesEnabled() == badges
                 && ClientConfig.worldShulkerBadgesEnabled() == worldShulkerBadges
+                && ClientConfig.shulkerBadgeOnLid() == shulkerBadgeOnLid
                 && ClientConfig.bundleSortingEnabled() == sorting
                 && ClientConfig.bundleGatheringEnabled() == gathering
                 && ClientConfig.selectedItemDetailsEnabled() == details

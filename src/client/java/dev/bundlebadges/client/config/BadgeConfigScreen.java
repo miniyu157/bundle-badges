@@ -3,6 +3,7 @@ package dev.bundlebadges.client.config;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.bundlebadges.BundleBadges;
 import dev.bundlebadges.client.KeyBindings;
+import dev.bundlebadges.client.WorldBadgeInput;
 import dev.bundlebadges.client.platform.ClientPlatform;
 import java.time.ZoneId;
 import java.util.List;
@@ -134,11 +135,15 @@ public final class BadgeConfigScreen extends ConfigScreen {
         worldShulkerBadgesToggle = CycleButton.onOffBuilder(ClientConfig.worldShulkerBadgesEnabled())
                 .withTooltip(value -> Tooltip.create(
                         Component.translatable("bundle_badges.config.world_shulker_badges.description")))
-                .create(0, 0, 310, 20, worldShulkerBadgesName, (button, enabled) -> {
+                .create(0, 0, 286, 20, worldShulkerBadgesName, (button, enabled) -> {
                     ClientConfig.setWorldShulkerBadgesEnabled(enabled);
                     updateResetButton();
                 });
-        optionsList.addBig(worldShulkerBadgesToggle);
+        Component worldDetailsTitle = Component.translatable("bundle_badges.config.world_shulker_details");
+        var worldSettings = SpriteIconButton.builder(worldDetailsTitle, button ->
+                        minecraft.gui.setScreen(new WorldShulkerConfigScreen(this)), true)
+                .size(20, 20).sprite(BundleBadges.id("settings"), 15, 15).tooltip(worldDetailsTitle).build();
+        optionsList.addSettingsRow(worldShulkerBadgesToggle, worldSettings);
 
         guideWidget = new GuideWidget(310, 36, font);
         optionsList.addGuide(guideWidget);
@@ -369,6 +374,8 @@ public final class BadgeConfigScreen extends ConfigScreen {
     private void resetDefaults() {
         ClientConfig.setBadgesEnabled(true);
         ClientConfig.setWorldShulkerBadgesEnabled(true);
+        ClientConfig.setShulkerBadgeOnLid(false);
+        WorldBadgeInput.syncPlacementPreference();
         ClientConfig.setBundleSortingEnabled(true);
         ClientConfig.setBundleGatheringEnabled(true);
         ClientConfig.setIgnoreDurability(true);
@@ -392,6 +399,7 @@ public final class BadgeConfigScreen extends ConfigScreen {
     private void updateResetButton() {
         if (resetButton != null) {
             resetButton.active = !ClientConfig.badgesEnabled() || !ClientConfig.worldShulkerBadgesEnabled()
+                    || ClientConfig.shulkerBadgeOnLid()
                     || !ClientConfig.bundleSortingEnabled()
                     || !ClientConfig.bundleGatheringEnabled() || !ClientConfig.selectedItemDetailsEnabled()
                     || !ClientConfig.bundleWeightHintsEnabled() || !ClientConfig.ignoreDurability()
@@ -406,6 +414,39 @@ public final class BadgeConfigScreen extends ConfigScreen {
         private TallOptionsList(Minecraft minecraft, int width, OptionsSubScreen owner) {
             super(minecraft, width, owner);
             this.owner = owner;
+        }
+
+        private void addSettingsRow(AbstractWidget toggle, AbstractWidget settings) {
+            List<AbstractWidget> widgets = List.of(settings, toggle);
+            addEntry(new AbstractEntry() {
+                @Override
+                public List<AbstractWidget> children() {
+                    return widgets;
+                }
+
+                @Override
+                public List<AbstractWidget> narratables() {
+                    return widgets;
+                }
+
+                @Override
+                //? if >=26.4 {
+                public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+                    positionWidgets(getContentY());
+                    widgets.forEach(widget -> widget.extractRenderState(graphics));
+                //? } else {
+                /*public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+                    positionWidgets(getContentY());
+                    widgets.forEach(widget -> widget.extractRenderState(graphics, mouseX, mouseY, delta));
+                *///? }
+                }
+
+                private void positionWidgets(int y) {
+                    int center = owner.width / 2;
+                    settings.setPosition(center - 155, y);
+                    toggle.setPosition(center - 131, y);
+                }
+            });
         }
 
         private void addTransferRow(AbstractWidget toggle, AbstractWidget key, AbstractWidget settings) {

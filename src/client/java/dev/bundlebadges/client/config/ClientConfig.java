@@ -19,6 +19,7 @@ public final class ClientConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static boolean badges = true;
     private static boolean worldShulkerBadges = true;
+    private static boolean shulkerBadgeOnLid = false;
     private static boolean bundleSorting = true;
     private static boolean bundleGathering = true;
     private static boolean ignoreDurability = true;
@@ -44,6 +45,7 @@ public final class ClientConfig {
             JsonObject config = root.getAsJsonObject();
             badges = readBoolean(config, "badges");
             worldShulkerBadges = readBoolean(config, "worldShulkerBadges");
+            shulkerBadgeOnLid = readBoolean(config, "shulkerBadgeOnLid", false);
             bundleSorting = readBoolean(config, "bundleSorting");
             bundleGathering = readBoolean(config, "bundleGathering");
             ignoreDurability = readBoolean(config, "ignoreDurability");
@@ -61,6 +63,7 @@ public final class ClientConfig {
     private static void resetToDefaults() {
         badges = true;
         worldShulkerBadges = true;
+        shulkerBadgeOnLid = false;
         bundleSorting = true;
         bundleGathering = true;
         ignoreDurability = true;
@@ -69,9 +72,13 @@ public final class ClientConfig {
     }
 
     private static boolean readBoolean(JsonObject config, String key) {
+        return readBoolean(config, key, true);
+    }
+
+    private static boolean readBoolean(JsonObject config, String key, boolean defaultValue) {
         JsonElement value = config.get(key);
         if (value == null) {
-            return true;
+            return defaultValue;
         }
         if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
             throw new JsonParseException(key + " must be a boolean");
@@ -94,6 +101,15 @@ public final class ClientConfig {
 
     public static void setWorldShulkerBadgesEnabled(boolean enabled) {
         worldShulkerBadges = enabled;
+        save();
+    }
+
+    public static boolean shulkerBadgeOnLid() {
+        return shulkerBadgeOnLid;
+    }
+
+    public static void setShulkerBadgeOnLid(boolean enabled) {
+        shulkerBadgeOnLid = enabled;
         save();
     }
 
@@ -157,6 +173,7 @@ public final class ClientConfig {
         JsonObject config = new JsonObject();
         config.addProperty("badges", badges);
         config.addProperty("worldShulkerBadges", worldShulkerBadges);
+        config.addProperty("shulkerBadgeOnLid", shulkerBadgeOnLid);
         config.addProperty("bundleSorting", bundleSorting);
         config.addProperty("bundleGathering", bundleGathering);
         config.addProperty("ignoreDurability", ignoreDurability);

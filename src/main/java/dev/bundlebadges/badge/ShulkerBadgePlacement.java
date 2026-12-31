@@ -32,6 +32,10 @@ public record ShulkerBadgePlacement(Direction face, Direction facing) {
         return new ShulkerBadgePlacement(face, effectiveFacing(horizontalFacing));
     }
 
+    public static ShulkerBadgePlacement onLid(Direction shulkerFacing, Direction horizontalFacing) {
+        return new ShulkerBadgePlacement(shulkerFacing, effectiveFacing(horizontalFacing));
+    }
+
     public static ShulkerBadgePlacement forClickedFace(Direction clickedFace, Direction horizontalFacing) {
         return new ShulkerBadgePlacement(clickedFace, effectiveFacing(horizontalFacing));
     }

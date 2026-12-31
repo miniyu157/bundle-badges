@@ -3,6 +3,8 @@ package dev.bundlebadges.badge;
 import static dev.bundlebadges.test.TestSupport.check;
 import static dev.bundlebadges.test.TestSupport.same;
 
+import dev.bundlebadges.network.ShulkerPlacementPreference;
+import io.netty.buffer.Unpooled;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -10,6 +12,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.BlockItem;
@@ -178,8 +181,29 @@ public final class ShulkerBadgeTest {
             check(resolved.face() == Direction.UP && resolved.facing() == facing,
                     "Horizontal facing is preserved on resolve");
         }
+        for (Direction shulkerFacing : Direction.values()) {
+            for (Direction horizontalFacing : Direction.values()) {
+                ShulkerBadgePlacement onLid = ShulkerBadgePlacement.onLid(shulkerFacing, horizontalFacing);
+                Direction expectedFacing = shulkerFacing.getAxis().isHorizontal()
+                        ? Direction.NORTH
+                        : (horizontalFacing.getAxis().isHorizontal() ? horizontalFacing : Direction.NORTH);
+                check(onLid.face() == shulkerFacing && onLid.facing() == expectedFacing,
+                        "onLid always places on shulker lid and normalizes facing");
+            }
+        }
 
         var registry = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registry);
+        try {
+            for (boolean placeOnLid : List.of(false, true)) {
+                var preference = new ShulkerPlacementPreference(placeOnLid);
+                ShulkerPlacementPreference.STREAM_CODEC.encode(buffer, preference);
+                check(ShulkerPlacementPreference.STREAM_CODEC.decode(buffer).equals(preference),
+                        "Shulker placement preference round-trips over network codec");
+            }
+        } finally {
+            buffer.release();
+        }
         ShulkerBadgePlacement horizontalA = new ShulkerBadgePlacement(Direction.EAST, Direction.WEST);
         ShulkerBadgePlacement horizontalB = ShulkerBadgePlacement.forClickedFace(Direction.EAST, Direction.SOUTH);
         check(horizontalA.facing() == Direction.NORTH && horizontalA.equals(horizontalB),

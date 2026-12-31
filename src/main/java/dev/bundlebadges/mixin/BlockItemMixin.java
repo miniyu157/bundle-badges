@@ -4,6 +4,7 @@ import dev.bundlebadges.badge.BadgeData;
 import dev.bundlebadges.badge.BadgeTarget;
 import dev.bundlebadges.badge.ShulkerBadgeAccess;
 import dev.bundlebadges.badge.ShulkerBadgePlacement;
+import dev.bundlebadges.network.WorldBadgeNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -31,10 +32,14 @@ public abstract class BlockItemMixin {
             return;
         }
         if (context.getLevel().getBlockEntity(context.getClickedPos()) instanceof ShulkerBoxBlockEntity shulker) {
-            ShulkerBadgePlacement placement = ShulkerBadgePlacement.resolve(
-                    state.getValue(ShulkerBoxBlock.FACING),
-                    context.getNearestLookingDirection(),
-                    context.getHorizontalDirection());
+            ShulkerBadgePlacement placement = WorldBadgeNetworking.prefersLidPlacement(context.getPlayer())
+                    ? ShulkerBadgePlacement.onLid(
+                            state.getValue(ShulkerBoxBlock.FACING),
+                            context.getHorizontalDirection())
+                    : ShulkerBadgePlacement.resolve(
+                            state.getValue(ShulkerBoxBlock.FACING),
+                            context.getNearestLookingDirection(),
+                            context.getHorizontalDirection());
             ((ShulkerBadgeAccess) shulker).bundleBadges$setBadgePlacement(placement);
         }
     }

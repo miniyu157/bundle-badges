@@ -3,9 +3,12 @@ package dev.bundlebadges.client;
 import dev.bundlebadges.badge.BadgeData;
 import dev.bundlebadges.badge.BadgeTarget;
 import dev.bundlebadges.client.config.ClientConfig;
+import dev.bundlebadges.network.ShulkerPlacementPreference;
+import dev.bundlebadges.network.WorldBadgeNetworking;
 import dev.bundlebadges.network.WorldBadgeRequest;
 import dev.bundlebadges.network.WorldBadgeResult;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -32,9 +35,25 @@ public final class WorldBadgeInput {
     }
 
     public static void initialize() {
+        WorldBadgeNetworking.setClientLidPlacementSupplier(
+                () -> ClientConfig.shulkerBadgeOnLid()
+                        && ClientPlayNetworking.canSend(ShulkerPlacementPreference.TYPE));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            if (ClientPlayNetworking.canSend(ShulkerPlacementPreference.TYPE)) {
+                sender.sendPacket(new ShulkerPlacementPreference(ClientConfig.shulkerBadgeOnLid()));
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(WorldBadgeResult.TYPE, (result, context) ->
                 context.client().execute(() -> complete(context.client(), result)));
         ClientTickEvents.END_CLIENT_TICK.register(WorldBadgeInput::tick);
+    }
+
+    public static void syncPlacementPreference() {
+        Minecraft client = Minecraft.getInstance();
+        if (client != null && client.getConnection() != null
+                && ClientPlayNetworking.canSend(ShulkerPlacementPreference.TYPE)) {
+            ClientPlayNetworking.send(new ShulkerPlacementPreference(ClientConfig.shulkerBadgeOnLid()));
+        }
     }
 
     public static InteractionResult onUseItemOn(LocalPlayer player, InteractionHand hand, BlockHitResult hitResult) {
