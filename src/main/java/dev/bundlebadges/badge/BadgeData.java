@@ -15,6 +15,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 
 public final class BadgeData {
+    public static final String INVALID_BADGE = "bundle_badges.error.invalid_badge";
+    public static final String INVALID_BADGE_NESTED = "bundle_badges.error.invalid_badge_nested";
+    public static final String INVALID_BADGE_NON_EMPTY = "bundle_badges.error.invalid_badge_non_empty";
+
     public static final Codec<ItemStackTemplate> CODEC = ItemStackTemplate.CODEC.validate(
             value -> value.count() == 1 ? DataResult.success(value)
                     : DataResult.error(() -> "A badge must contain exactly one item"));
@@ -60,16 +64,23 @@ public final class BadgeData {
     }
 
     public static boolean canUseAsBadge(ItemStack stack) {
+        return badgeRejectionError(stack).isEmpty();
+    }
+
+    public static String badgeRejectionError(ItemStack stack) {
         // The badge is stored inside its target, so items that refuse to enter containers, such as shulker boxes
         // and modded backpacks, would otherwise be smuggled into one.
-        if (!stack.getItem().canFitInsideContainerItems() || stack.has(COMPONENT)) {
-            return false;
+        if (!stack.getItem().canFitInsideContainerItems()) {
+            return INVALID_BADGE;
+        }
+        if (stack.has(COMPONENT)) {
+            return INVALID_BADGE_NESTED;
         }
         var bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
         if (bundle != null && !bundle.isEmpty()) {
-            return false;
+            return INVALID_BADGE_NON_EMPTY;
         }
         var container = stack.get(DataComponents.CONTAINER);
-        return container == null || !container.nonEmptyItems().iterator().hasNext();
+        return container != null && container.nonEmptyItems().iterator().hasNext() ? INVALID_BADGE_NON_EMPTY : "";
     }
 }

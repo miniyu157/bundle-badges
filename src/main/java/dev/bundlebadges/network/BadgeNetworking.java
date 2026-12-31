@@ -62,8 +62,11 @@ public final class BadgeNetworking {
         if (!BadgeTarget.is(target) || target.getCount() != 1) {
             return INVALID;
         }
-        if (!carried.isEmpty() && !BadgeData.canUseAsBadge(carried)) {
-            return "bundle_badges.error.invalid_badge";
+        if (!carried.isEmpty()) {
+            String rejection = BadgeData.badgeRejectionError(carried);
+            if (!rejection.isEmpty()) {
+                return rejection;
+            }
         }
         ItemStackTemplate currentBadge = target.get(BadgeData.COMPONENT);
         if (carried.isEmpty() && currentBadge == null) {

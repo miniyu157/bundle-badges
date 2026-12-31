@@ -143,8 +143,11 @@ public final class WorldBadgeNetworking {
                     SoundEvents.ITEM_FRAME_REMOVE_ITEM);
             return "";
         }
-        if (!held.isEmpty() && !BadgeData.canUseAsBadge(held)) {
-            return "bundle_badges.error.invalid_badge";
+        if (!held.isEmpty()) {
+            String rejection = BadgeData.badgeRejectionError(held);
+            if (!rejection.isEmpty()) {
+                return rejection;
+            }
         }
         if (held.isEmpty() && currentTemplate == null) {
             return "";

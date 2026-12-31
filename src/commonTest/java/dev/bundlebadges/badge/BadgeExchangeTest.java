@@ -223,42 +223,60 @@ public final class BadgeExchangeTest {
         ItemStack target = badged(new ItemStack(Items.DIAMOND));
         ItemStack original = target.copy();
         ItemStack emptyBundle = new ItemStack(Items.BUNDLE);
-        check(BadgeData.canUseAsBadge(emptyBundle), "Empty bundle accepted");
+        check(BadgeData.canUseAsBadge(emptyBundle) && BadgeData.badgeRejectionError(emptyBundle).isEmpty(),
+                "Empty bundle accepted");
         same(plan(target, emptyBundle, List.of(), -1).target().get(BadgeData.COMPONENT).create(),
                 emptyBundle, "Empty bundle can replace badge");
         ItemStack fullBundle = new ItemStack(Items.BUNDLE);
         fullBundle.set(DataComponents.BUNDLE_CONTENTS, new net.minecraft.world.item.component.BundleContents(
                 List.of(ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.STONE)))));
         ItemStack fullBundleBefore = fullBundle.copy();
-        check(!BadgeData.canUseAsBadge(fullBundle), "Non-empty bundle rejected");
+        check(!BadgeData.canUseAsBadge(fullBundle)
+                        && BadgeData.badgeRejectionError(fullBundle).equals(BadgeData.INVALID_BADGE_NON_EMPTY),
+                "Non-empty bundle rejected as non-empty");
         check(BadgeExchange.plan(target, fullBundle, List.of(ItemStack.EMPTY), -1).isEmpty(),
                 "Non-empty bundle rejected before exchange");
         same(fullBundle, fullBundleBefore, "Rejected container retains contents");
         same(target, original, "Rejected container leaves previous badge untouched");
         ItemStack emptyShulker = new ItemStack(Items.SHULKER_BOX);
-        check(!BadgeData.canUseAsBadge(emptyShulker), "Item that cannot enter containers rejected even when empty");
+        check(!BadgeData.canUseAsBadge(emptyShulker)
+                        && BadgeData.badgeRejectionError(emptyShulker).equals(BadgeData.INVALID_BADGE),
+                "Item that cannot enter containers rejected even when empty");
         check(BadgeExchange.plan(target, emptyShulker, List.of(), -1).isEmpty(),
                 "Item that cannot enter containers rejected before exchange");
         ItemStack emptyChest = new ItemStack(Items.CHEST);
         emptyChest.set(DataComponents.CONTAINER,
                 net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, ItemStack.EMPTY)));
-        check(BadgeData.canUseAsBadge(emptyChest), "Empty container component accepted");
+        check(BadgeData.canUseAsBadge(emptyChest) && BadgeData.badgeRejectionError(emptyChest).isEmpty(),
+                "Empty container component accepted");
         same(plan(target, emptyChest, List.of(), -1).target().get(BadgeData.COMPONENT).create(),
                 emptyChest, "Empty container can replace badge");
         ItemStack fullChest = emptyChest.copy();
         fullChest.set(DataComponents.CONTAINER,
                 net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, new ItemStack(Items.STONE))));
-        check(!BadgeData.canUseAsBadge(fullChest), "Occupied non-first container slot rejected");
+        check(!BadgeData.canUseAsBadge(fullChest)
+                        && BadgeData.badgeRejectionError(fullChest).equals(BadgeData.INVALID_BADGE_NON_EMPTY),
+                "Occupied non-first container slot rejected as non-empty");
         check(BadgeExchange.plan(target, fullChest, List.of(ItemStack.EMPTY), -1).isEmpty(),
                 "Non-empty container rejected before exchange");
         ItemStack fullShulker = new ItemStack(Items.SHULKER_BOX);
         fullShulker.set(DataComponents.CONTAINER, fullChest.get(DataComponents.CONTAINER));
+        check(BadgeData.badgeRejectionError(fullShulker).equals(BadgeData.INVALID_BADGE),
+                "Filled shulker reports unplaceable item before non-empty");
+        ItemStack badgedShulker = emptyShulker.copy();
+        badgedShulker.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.DIAMOND)));
+        check(BadgeData.badgeRejectionError(badgedShulker).equals(BadgeData.INVALID_BADGE),
+                "Badged shulker reports unplaceable item before nested badge");
         ItemStack legacy = badged(fullShulker);
         same(plan(legacy, ItemStack.EMPTY, List.of(), -1).carried(), fullShulker,
                 "Existing ineligible badge can still be recovered");
         ItemStack markedItem = new ItemStack(Items.STONE);
         markedItem.set(BadgeData.COMPONENT, ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.DIAMOND)));
-        check(!BadgeData.canUseAsBadge(markedItem), "Badge component rejected on any item type");
+        check(!BadgeData.canUseAsBadge(markedItem)
+                        && BadgeData.badgeRejectionError(markedItem).equals(BadgeData.INVALID_BADGE_NESTED),
+                "Badge component rejected on any item type as nested");
+        check(BadgeData.badgeRejectionError(target).equals(BadgeData.INVALID_BADGE_NESTED),
+                "Badged bundle rejected as nested");
         ItemStack stacked = target.copyWithCount(2);
         check(BadgeExchange.plan(stacked, new ItemStack(Items.EMERALD), List.of(), -1).isEmpty(),
                 "Stacked target cannot be assigned a badge");
