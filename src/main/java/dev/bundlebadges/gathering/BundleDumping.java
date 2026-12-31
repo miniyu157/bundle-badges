@@ -34,8 +34,13 @@ public final class BundleDumping {
     }
 
     public static Plan plan(BundleContents current, List<Destination> destinations, boolean ignoreDurability) {
+        return plan(current, destinations, ignoreDurability, false);
+    }
+
+    public static Plan plan(BundleContents current, List<Destination> destinations, boolean ignoreDurability,
+                            boolean dumpAll) {
         List<ItemStack> items = current.items().stream().map(ItemStackTemplate::create).toList();
-        SlotsPlan plan = planSlots(items, destinations, ignoreDurability);
+        SlotsPlan plan = planSlots(items, destinations, ignoreDurability, dumpAll);
         if (plan.outcome() == Outcome.NOTHING_MATCHED || plan.outcome() == Outcome.NO_SPACE) {
             return new Plan(plan.outcome(), current, plan.destinationItems());
         }
@@ -51,6 +56,16 @@ public final class BundleDumping {
      */
     public static SlotsPlan planSlots(List<ItemStack> currentSlots, List<Destination> destinations,
                                       boolean ignoreDurability) {
+        return planSlots(currentSlots, destinations, ignoreDurability, false);
+    }
+
+    /**
+     * Moves matching items (or all items when {@code dumpAll} is true) from {@code currentSlots} into
+     * {@code destinations}, topping up identical stacks before using empty slots. Remaining and partial stacks keep
+     * their original slot positions.
+     */
+    public static SlotsPlan planSlots(List<ItemStack> currentSlots, List<Destination> destinations,
+                                      boolean ignoreDurability, boolean dumpAll) {
         List<ItemStack> updated = new ArrayList<>(destinations.stream().map(Destination::item).toList());
         List<ItemStack> remaining = currentSlots.stream().map(ItemStack::copy).toList();
         List<ItemStack> matches = new ArrayList<>();
@@ -60,7 +75,7 @@ public final class BundleDumping {
                 continue;
             }
             StackKey key = StackKey.of(entry).forTransfer(ignoreDurability);
-            boolean matched = false;
+            boolean matched = dumpAll;
             for (int index = 0; index < destinations.size(); index++) {
                 ItemStack target = destinations.get(index).item();
                 if (ItemStack.isSameItemSameComponents(entry, target)) {
@@ -109,11 +124,21 @@ public final class BundleDumping {
      */
     public static Optional<ContainerPlan> planContainer(ItemContainerContents current, int capacity,
                                                         List<Destination> destinations, boolean ignoreDurability) {
+        return planContainer(current, capacity, destinations, ignoreDurability, false);
+    }
+
+    /**
+     * Moves matching items (or all items when {@code dumpAll} is true) from {@code current} into {@code destinations}.
+     * Returns empty when {@code current} exceeds {@code capacity} or holds invalid stack counts.
+     */
+    public static Optional<ContainerPlan> planContainer(ItemContainerContents current, int capacity,
+                                                        List<Destination> destinations, boolean ignoreDurability,
+                                                        boolean dumpAll) {
         var read = ContainerSlots.read(current, capacity);
         if (read.isEmpty()) {
             return Optional.empty();
         }
-        SlotsPlan plan = planSlots(read.get(), destinations, ignoreDurability);
+        SlotsPlan plan = planSlots(read.get(), destinations, ignoreDurability, dumpAll);
         ItemContainerContents result = plan.outcome() == Outcome.NOTHING_MATCHED || plan.outcome() == Outcome.NO_SPACE
                 ? current
                 : ItemContainerContents.fromItems(plan.slots());

@@ -14,12 +14,14 @@ import dev.bundlebadges.network.BundleSortRequest;
 import dev.bundlebadges.network.BundleSortResult;
 import dev.bundlebadges.network.CarriedBundleGatherRequest;
 import dev.bundlebadges.network.CarriedBundleSortRequest;
+import dev.bundlebadges.network.ContainerDepositRequest;
 import dev.bundlebadges.network.PortableDepositRequest;
 import dev.bundlebadges.network.PortableTransferRequest;
 import dev.bundlebadges.network.StorageSortRequest;
 import dev.bundlebadges.network.StorageTransferRequest;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.function.BiFunction;
 import java.util.function.IntFunction;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -160,57 +162,31 @@ public final class BundleKeyActions {
                     pendingDumpAll = null;
                     return null;
                 }
-                ItemStack carriedSnapshot = carried.copy();
-                ItemStack targetSnapshot = hoveredStack.copy();
                 HashedStack carriedHash = hash(client, carried);
                 HashedStack targetHash = hash(client, hoveredStack);
-                boolean dumpAll = matchesPendingDumpAll(hovered.screen(), menu, hovered.slotId(), carried,
-                        hoveredStack);
-                pendingDumpAll = null;
                 ItemStack selectionTarget = carriedStorage.isPresent() ? carried.copyWithCount(1)
                         : hoveredStorage.isPresent() ? hoveredStack.copyWithCount(1) : null;
                 int containerId = menu.containerId;
                 int slotId = hovered.slotId();
-                Screen screen = hovered.screen();
-                return new BundleKeyAction.Target(screen,
-                        requestId -> new PortableDepositRequest(requestId, containerId, menu.getStateId(), slotId,
-                                carriedHash, targetHash, ignoreDurability, dumpAll),
-                        message -> {
-                            if (client.player == null) {
-                                return;
-                            }
-                            if (message.equals(CONFIRM_DUMP_ALL) || message.equals(CONFIRM_DUMP_ALL_EMPTY)) {
-                                if (client.gui.screen() == screen
-                                        && client.player.containerMenu == menu
-                                        && menu.containerId == containerId
-                                        && slotId >= 0 && slotId < menu.slots.size()
-                                        && ItemStack.matches(carriedSnapshot, menu.getCarried())
-                                        && ItemStack.matches(targetSnapshot, menu.getSlot(slotId).getItem())) {
-                                    pendingDumpAll = new PendingDumpAll(screen, containerId, slotId, carriedSnapshot,
-                                            targetSnapshot, System.nanoTime() + ScreenErrorMessage.DURATION_NANOS);
-                                }
-                                return;
-                            }
-                            if (dumpAll && message.isEmpty()) {
-                                ScreenErrorMessage.clear();
-                            }
-                            if (selectionTarget != null
-                                    && (message.isEmpty() || message.startsWith("bundle_badges.message."))) {
-                                ItemInteractionsCompat.clearSelectedItem(selectionTarget, client.player);
-                            }
-                        });
+                return confirmableDepositTarget(client, hovered, menu, carried, hoveredStack, selectionTarget,
+                        (requestId, dumpAll) -> new PortableDepositRequest(requestId, containerId, menu.getStateId(),
+                                slotId, carriedHash, targetHash, ignoreDurability, dumpAll));
             }
         }
-        pendingDumpAll = null;
+        if (!dump) {
+            pendingDumpAll = null;
+        }
         if (carriedPortable && hovered.slot().allowModification(client.player)) {
             boolean hoveredBundle = BundleStacks.isSingleNonEmptyBundle(hoveredStack);
             var hoveredStorage = hoveredBundle ? Optional.<ItemInteractionsCompat.StorageInfo>empty()
                     : ItemInteractionsCompat.storage(hoveredStack, client.player);
             if (hoveredBundle || hoveredStorage.isPresent()) {
                 if (blockedEnderTransfer(client, hovered, carriedStorage, hoveredStorage)) {
+                    pendingDumpAll = null;
                     return null;
                 }
                 if (ClientPlayNetworking.canSend(PortableTransferRequest.TYPE)) {
+                    pendingDumpAll = null;
                     ItemStack selectionTarget = carriedStorage.isPresent() ? carried.copyWithCount(1)
                             : hoveredStorage.isPresent() ? hoveredStack.copyWithCount(1) : null;
                     HashedStack carriedHash = hash(client, carried);
@@ -229,6 +205,7 @@ public final class BundleKeyActions {
         }
         OptionalLong locked = InventoryProfilesCompat.lockedSlots();
         if (locked.isEmpty() && hovered.slot().container == client.player.getInventory()) {
+            pendingDumpAll = null;
             return null;
         }
         long lockedSlots = locked.orElse(0);
@@ -252,6 +229,7 @@ public final class BundleKeyActions {
                         lockedSlots, ignoreDurability, dump);
             }
         }
+        pendingDumpAll = null;
         return null;
     }
 
@@ -261,10 +239,18 @@ public final class BundleKeyActions {
                                                                boolean ignoreDurability, boolean dump) {
         HashedStack hash = hash(client, bundle);
         if (dump) {
+            if (ClientPlayNetworking.canSend(ContainerDepositRequest.TYPE)) {
+                return confirmableDepositTarget(client, hovered, menu, menu.getCarried(), hovered.slot().getItem(),
+                        null, (requestId, dumpAll) -> new ContainerDepositRequest(requestId, menu.containerId,
+                                menu.getStateId(), hovered.slotId(), fromCarried, hash, lockedSlots, ignoreDurability,
+                                dumpAll));
+            }
+            pendingDumpAll = null;
             return target(hovered.screen(), BundleDumpRequest.TYPE, requestId ->
                     new BundleDumpRequest(requestId, menu.containerId, menu.getStateId(), hovered.slotId(),
                             fromCarried, hash, lockedSlots, ignoreDurability));
         }
+        pendingDumpAll = null;
         if (fromCarried) {
             return target(hovered.screen(), CarriedBundleGatherRequest.TYPE, requestId ->
                     new CarriedBundleGatherRequest(requestId, menu.containerId, menu.getStateId(), hovered.slotId(),
@@ -281,12 +267,22 @@ public final class BundleKeyActions {
                                                                 boolean storageCarried, long lockedSlots,
                                                                 boolean ignoreDurability, boolean dump) {
         if (storage.kind() == ItemInteractionsCompat.StorageKind.ENDER_CHEST
-                && hovered.slot().container == client.player.getEnderChestInventory()
-                || !ClientPlayNetworking.canSend(StorageTransferRequest.TYPE)) {
+                && hovered.slot().container == client.player.getEnderChestInventory()) {
+            pendingDumpAll = null;
             return null;
         }
         ItemStack targetCopy = storageStack.copyWithCount(1);
         HashedStack hash = hash(client, storageStack);
+        if (dump && ClientPlayNetworking.canSend(ContainerDepositRequest.TYPE)) {
+            return confirmableDepositTarget(client, hovered, menu, menu.getCarried(), hovered.slot().getItem(),
+                    targetCopy, (requestId, dumpAll) -> new ContainerDepositRequest(requestId, menu.containerId,
+                            menu.getStateId(), hovered.slotId(), storageCarried, hash, lockedSlots, ignoreDurability,
+                            dumpAll));
+        }
+        pendingDumpAll = null;
+        if (!ClientPlayNetworking.canSend(StorageTransferRequest.TYPE)) {
+            return null;
+        }
         return new BundleKeyAction.Target(hovered.screen(),
                 requestId -> new StorageTransferRequest(requestId, menu.containerId, menu.getStateId(),
                         hovered.slotId(), storageCarried, dump, hash, lockedSlots, ignoreDurability),
@@ -294,6 +290,45 @@ public final class BundleKeyActions {
                     if (client.player != null
                             && (message.isEmpty() || message.startsWith("bundle_badges.message."))) {
                         ItemInteractionsCompat.clearSelectedItem(targetCopy, client.player);
+                    }
+                });
+    }
+
+    private static BundleKeyAction.Target confirmableDepositTarget(
+            Minecraft client, HoveredSlot hovered, AbstractContainerMenu menu, ItemStack carried,
+            ItemStack hoveredStack, ItemStack selectionTarget,
+            BiFunction<Integer, Boolean, CustomPacketPayload> requestFactory) {
+        ItemStack carriedSnapshot = carried.copy();
+        ItemStack targetSnapshot = hoveredStack.copy();
+        boolean dumpAll = matchesPendingDumpAll(hovered.screen(), menu, hovered.slotId(), carried, hoveredStack);
+        pendingDumpAll = null;
+        int containerId = menu.containerId;
+        int slotId = hovered.slotId();
+        Screen screen = hovered.screen();
+        return new BundleKeyAction.Target(screen,
+                requestId -> requestFactory.apply(requestId, dumpAll),
+                message -> {
+                    if (client.player == null) {
+                        return;
+                    }
+                    if (message.equals(CONFIRM_DUMP_ALL) || message.equals(CONFIRM_DUMP_ALL_EMPTY)) {
+                        if (client.gui.screen() == screen
+                                && client.player.containerMenu == menu
+                                && menu.containerId == containerId
+                                && slotId >= 0 && slotId < menu.slots.size()
+                                && ItemStack.matches(carriedSnapshot, menu.getCarried())
+                                && ItemStack.matches(targetSnapshot, menu.getSlot(slotId).getItem())) {
+                            pendingDumpAll = new PendingDumpAll(screen, containerId, slotId, carriedSnapshot,
+                                    targetSnapshot, System.nanoTime() + ScreenErrorMessage.DURATION_NANOS);
+                        }
+                        return;
+                    }
+                    if (dumpAll && message.isEmpty()) {
+                        ScreenErrorMessage.clear();
+                    }
+                    if (selectionTarget != null
+                            && (message.isEmpty() || message.startsWith("bundle_badges.message."))) {
+                        ItemInteractionsCompat.clearSelectedItem(selectionTarget, client.player);
                     }
                 });
     }

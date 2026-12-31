@@ -37,6 +37,8 @@ public final class GatherNetworking {
         PayloadTypeRegistry.serverboundPlay().register(CarriedBundleGatherRequest.TYPE,
                 CarriedBundleGatherRequest.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(BundleDumpRequest.TYPE, BundleDumpRequest.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ContainerDepositRequest.TYPE,
+                ContainerDepositRequest.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(StorageTransferRequest.TYPE,
                 StorageTransferRequest.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PortableTransferRequest.TYPE,
@@ -53,6 +55,9 @@ public final class GatherNetworking {
         ServerPlayNetworking.registerGlobalReceiver(BundleDumpRequest.TYPE, (request, context) ->
                 context.server().execute(() -> handle(context.player(), request.requestId(),
                         dump(context.player(), request))));
+        ServerPlayNetworking.registerGlobalReceiver(ContainerDepositRequest.TYPE, (request, context) ->
+                context.server().execute(() -> handle(context.player(), request.requestId(),
+                        depositContainer(context.player(), request))));
         ServerPlayNetworking.registerGlobalReceiver(StorageTransferRequest.TYPE, (request, context) ->
                 context.server().execute(() -> handle(context.player(), request.requestId(),
                         transferStorage(context.player(), request))));
@@ -154,23 +159,89 @@ public final class GatherNetworking {
         if (!BundleStacks.isSingleNonEmptyBundle(holder.stack())) {
             return Reply.rejected(DUMP_INVALID);
         }
-        var destinations = GatherScope.destinations(menu, anchor, player, request.lockedSlots(),
-                request.carried() ? null : anchor);
+        return dumpBundle(player, holder, anchor, request.carried(), request.lockedSlots(),
+                request.ignoreDurability(), false, false);
+    }
+
+    private static Reply depositContainer(ServerPlayer player, ContainerDepositRequest request) {
+        String error = request.carried()
+                ? REQUESTS.checkCarried(player, request.requestId(), request.containerId(), request.stateId(),
+                        request.target())
+                : REQUESTS.check(player, request.requestId(), request.containerId(), request.stateId(),
+                        request.slotId(), request.target());
+        if (!error.isEmpty()) {
+            return Reply.rejected(switch (error) {
+                case INVALID -> DUMP_INVALID;
+                case UNSUPPORTED -> "bundle_badges.error.dump_unsupported";
+                default -> error;
+            });
+        }
+        Slot anchor = SlotRequests.realSlot(player, request.slotId());
+        if (anchor == null) {
+            return Reply.rejected(DUMP_INVALID);
+        }
+        AbstractContainerMenu menu = player.containerMenu;
+        BundleHolder holder = request.carried() ? BundleHolder.carried(menu) : BundleHolder.of(anchor);
+        if (BundleStacks.isSingleNonEmptyBundle(holder.stack())) {
+            return dumpBundle(player, holder, anchor, request.carried(), request.lockedSlots(),
+                    request.ignoreDurability(), request.dumpAll(), true);
+        }
+        var storage = ItemInteractionsCompat.storage(holder.stack(), player).orElse(null);
+        if (storage == null || storage.kind() == ItemInteractionsCompat.StorageKind.ENDER_CHEST
+                && anchor.container == player.getEnderChestInventory()) {
+            return Reply.rejected(DUMP_INVALID);
+        }
+        return dumpStorage(player, holder, storage, anchor, request.carried() ? null : anchor, request.lockedSlots(),
+                request.ignoreDurability(), request.dumpAll(), true);
+    }
+
+    private static Reply dumpBundle(ServerPlayer player, BundleHolder holder, Slot anchor, boolean carried,
+                                    long lockedSlots, boolean ignoreDurability, boolean dumpAll,
+                                    boolean allowDumpAllConfirm) {
+        AbstractContainerMenu menu = player.containerMenu;
+        var destinations = GatherScope.destinations(menu, anchor, player, lockedSlots, carried ? null : anchor);
         if (destinations.isEmpty()) {
             return Reply.rejected(DUMP_INVALID);
         }
         List<Slot> slots = destinations.get();
         List<BundleDumping.Destination> targets = slots.stream().map(slot -> new BundleDumping.Destination(
                 slot.getItem(), item -> slot.mayPlace(item) ? slot.getMaxStackSize(item) : 0)).toList();
+        List<ItemStack> before = targets.stream().map(BundleDumping.Destination::item).toList();
+        int beforeCount = totalCount(before);
         BundleContents current = holder.stack().get(DataComponents.BUNDLE_CONTENTS);
-        BundleDumping.Plan plan = BundleDumping.plan(current, targets, request.ignoreDurability());
+        if (dumpAll) {
+            BundleDumping.Plan plan = BundleDumping.plan(current, targets, ignoreDurability, true);
+            return switch (plan.outcome()) {
+                case NOTHING_MATCHED -> Reply.rejected(DUMP_INVALID);
+                case NO_SPACE -> Reply.rejected("bundle_badges.error.dump_all_no_space");
+                case PARTIAL, DUMPED -> {
+                    int removed = BundleStacks.totalCount(current) - BundleStacks.totalCount(plan.contents());
+                    if (removed <= 0 || removed != totalCount(plan.destinationItems()) - beforeCount) {
+                        yield Reply.rejected(DUMP_INVALID);
+                    }
+                    String message = plan.outcome() == BundleDumping.Outcome.PARTIAL
+                            ? "bundle_badges.message.dump_all_partial" : "";
+                    yield apply(player, holder, plan.contents(), slots, before, plan.destinationItems(),
+                            SoundEvents.BUNDLE_REMOVE_ONE, message, DUMP_INVALID);
+                }
+            };
+        }
+        BundleDumping.Plan plan = BundleDumping.plan(current, targets, ignoreDurability);
         return switch (plan.outcome()) {
-            case NOTHING_MATCHED -> Reply.rejected("bundle_badges.error.dump_nothing");
+            case NOTHING_MATCHED -> {
+                if (!allowDumpAllConfirm) {
+                    yield Reply.rejected("bundle_badges.error.dump_nothing");
+                }
+                yield canDumpAllBundle(holder, current, targets, ignoreDurability, beforeCount)
+                        ? Reply.rejected(beforeCount == 0
+                                ? "bundle_badges.confirm.dump_all_empty" : "bundle_badges.confirm.dump_all")
+                        : Reply.rejected(beforeCount == 0
+                                ? "bundle_badges.error.dump_all_no_space" : "bundle_badges.error.dump_nothing");
+            }
             case NO_SPACE -> Reply.rejected("bundle_badges.error.dump_no_space");
             case PARTIAL, DUMPED -> {
-                List<ItemStack> before = targets.stream().map(BundleDumping.Destination::item).toList();
                 int removed = BundleStacks.totalCount(current) - BundleStacks.totalCount(plan.contents());
-                if (removed <= 0 || removed != totalCount(plan.destinationItems()) - totalCount(before)) {
+                if (removed <= 0 || removed != totalCount(plan.destinationItems()) - beforeCount) {
                     yield Reply.rejected(DUMP_INVALID);
                 }
                 String message = plan.outcome() == BundleDumping.Outcome.PARTIAL
@@ -179,6 +250,22 @@ public final class GatherNetworking {
                         SoundEvents.BUNDLE_REMOVE_ONE, message, DUMP_INVALID);
             }
         };
+    }
+
+    private static boolean canDumpAllBundle(BundleHolder holder, BundleContents current,
+                                            List<BundleDumping.Destination> targets, boolean ignoreDurability,
+                                            int beforeCount) {
+        BundleDumping.Plan allPlan = BundleDumping.plan(current, targets, ignoreDurability, true);
+        if (allPlan.outcome() != BundleDumping.Outcome.PARTIAL && allPlan.outcome() != BundleDumping.Outcome.DUMPED) {
+            return false;
+        }
+        int removed = BundleStacks.totalCount(current) - BundleStacks.totalCount(allPlan.contents());
+        if (removed <= 0 || removed != totalCount(allPlan.destinationItems()) - beforeCount) {
+            return false;
+        }
+        ItemStack result = holder.stack().copy();
+        result.set(DataComponents.BUNDLE_CONTENTS, allPlan.contents());
+        return holder.accepts().test(result);
     }
 
     private static Reply transferStorage(ServerPlayer player, StorageTransferRequest request) {
@@ -213,7 +300,7 @@ public final class GatherNetworking {
         Slot storageSlot = request.carried() ? null : anchor;
         return request.dump()
                 ? dumpStorage(player, holder, storage, anchor, storageSlot, request.lockedSlots(),
-                        request.ignoreDurability())
+                        request.ignoreDurability(), false, false)
                 : gatherStorage(player, holder, storage, anchor, storageSlot, request.lockedSlots(),
                         request.ignoreDurability());
     }
@@ -287,7 +374,8 @@ public final class GatherNetworking {
     }
 
     private static Reply dumpStorage(ServerPlayer player, BundleHolder holder, ItemInteractionsCompat.StorageInfo storage,
-                                     Slot anchor, Slot storageSlot, long lockedSlots, boolean ignoreDurability) {
+                                     Slot anchor, Slot storageSlot, long lockedSlots, boolean ignoreDurability,
+                                     boolean dumpAll, boolean allowDumpAllConfirm) {
         ItemStack target = holder.stack();
         AbstractContainerMenu menu = player.containerMenu;
         var destinations = GatherScope.destinations(menu, anchor, player, lockedSlots, storageSlot);
@@ -298,20 +386,48 @@ public final class GatherNetworking {
         List<BundleDumping.Destination> targets = slots.stream().map(slot -> new BundleDumping.Destination(
                 slot.getItem(), item -> slot.mayPlace(item) ? slot.getMaxStackSize(item) : 0)).toList();
         List<ItemStack> before = targets.stream().map(BundleDumping.Destination::item).toList();
+        int beforeCount = totalCount(before);
         return switch (storage.kind()) {
             case CONTAINER -> {
                 ItemContainerContents current = target.get(DataComponents.CONTAINER);
-                var planned = BundleDumping.planContainer(current, storage.capacity(), targets, ignoreDurability);
+                var planned = BundleDumping.planContainer(current, storage.capacity(), targets, ignoreDurability,
+                        dumpAll);
                 if (planned.isEmpty()) {
                     yield Reply.rejected(DUMP_INVALID);
                 }
                 BundleDumping.ContainerPlan plan = planned.get();
+                if (dumpAll) {
+                    yield switch (plan.outcome()) {
+                        case NOTHING_MATCHED -> Reply.rejected(DUMP_INVALID);
+                        case NO_SPACE -> Reply.rejected("bundle_badges.error.dump_all_no_space");
+                        case PARTIAL, DUMPED -> {
+                            int removed = totalCount(current) - totalCount(plan.contents());
+                            if (removed <= 0 || removed != totalCount(plan.destinationItems()) - beforeCount) {
+                                yield Reply.rejected(DUMP_INVALID);
+                            }
+                            String message = plan.outcome() == BundleDumping.Outcome.PARTIAL
+                                    ? "bundle_badges.message.dump_all_partial" : "";
+                            yield applyContainer(player, holder, plan.contents(), slots, before,
+                                    plan.destinationItems(), SoundEvents.BUNDLE_REMOVE_ONE, message, DUMP_INVALID);
+                        }
+                    };
+                }
                 yield switch (plan.outcome()) {
-                    case NOTHING_MATCHED -> Reply.rejected("bundle_badges.error.dump_nothing");
+                    case NOTHING_MATCHED -> {
+                        if (!allowDumpAllConfirm) {
+                            yield Reply.rejected("bundle_badges.error.dump_nothing");
+                        }
+                        yield canDumpAllContainer(holder, current, storage.capacity(), targets, ignoreDurability,
+                                beforeCount)
+                                ? Reply.rejected(beforeCount == 0
+                                        ? "bundle_badges.confirm.dump_all_empty" : "bundle_badges.confirm.dump_all")
+                                : Reply.rejected(beforeCount == 0
+                                        ? "bundle_badges.error.dump_all_no_space" : "bundle_badges.error.dump_nothing");
+                    }
                     case NO_SPACE -> Reply.rejected("bundle_badges.error.dump_no_space");
                     case PARTIAL, DUMPED -> {
                         int removed = totalCount(current) - totalCount(plan.contents());
-                        if (removed <= 0 || removed != totalCount(plan.destinationItems()) - totalCount(before)) {
+                        if (removed <= 0 || removed != totalCount(plan.destinationItems()) - beforeCount) {
                             yield Reply.rejected(DUMP_INVALID);
                         }
                         String message = plan.outcome() == BundleDumping.Outcome.PARTIAL
@@ -324,16 +440,46 @@ public final class GatherNetworking {
             case ENDER_CHEST -> {
                 Container enderChest = player.getEnderChestInventory();
                 List<ItemStack> beforeStorage = snapshot(enderChest);
-                BundleDumping.SlotsPlan plan = BundleDumping.planSlots(beforeStorage, targets, ignoreDurability);
+                BundleDumping.SlotsPlan plan = BundleDumping.planSlots(beforeStorage, targets, ignoreDurability,
+                        dumpAll);
+                if (dumpAll) {
+                    yield switch (plan.outcome()) {
+                        case NOTHING_MATCHED -> Reply.rejected(DUMP_INVALID);
+                        case NO_SPACE -> Reply.rejected("bundle_badges.error.dump_all_no_space");
+                        case PARTIAL, DUMPED -> {
+                            if (plan.slots().size() != enderChest.getContainerSize()) {
+                                yield Reply.rejected(DUMP_INVALID);
+                            }
+                            int removed = totalCount(beforeStorage) - totalCount(plan.slots());
+                            if (removed <= 0 || removed != totalCount(plan.destinationItems()) - beforeCount) {
+                                yield Reply.rejected(DUMP_INVALID);
+                            }
+                            String message = plan.outcome() == BundleDumping.Outcome.PARTIAL
+                                    ? "bundle_badges.message.dump_all_partial" : "";
+                            yield applyEnderChest(player, target, enderChest, plan.slots(), slots, before,
+                                    plan.destinationItems(), SoundEvents.BUNDLE_REMOVE_ONE, message);
+                        }
+                    };
+                }
                 yield switch (plan.outcome()) {
-                    case NOTHING_MATCHED -> Reply.rejected("bundle_badges.error.dump_nothing");
+                    case NOTHING_MATCHED -> {
+                        if (!allowDumpAllConfirm) {
+                            yield Reply.rejected("bundle_badges.error.dump_nothing");
+                        }
+                        yield canDumpAllSlots(beforeStorage, enderChest.getContainerSize(), targets, ignoreDurability,
+                                beforeCount)
+                                ? Reply.rejected(beforeCount == 0
+                                        ? "bundle_badges.confirm.dump_all_empty" : "bundle_badges.confirm.dump_all")
+                                : Reply.rejected(beforeCount == 0
+                                        ? "bundle_badges.error.dump_all_no_space" : "bundle_badges.error.dump_nothing");
+                    }
                     case NO_SPACE -> Reply.rejected("bundle_badges.error.dump_no_space");
                     case PARTIAL, DUMPED -> {
                         if (plan.slots().size() != enderChest.getContainerSize()) {
                             yield Reply.rejected(DUMP_INVALID);
                         }
                         int removed = totalCount(beforeStorage) - totalCount(plan.slots());
-                        if (removed <= 0 || removed != totalCount(plan.destinationItems()) - totalCount(before)) {
+                        if (removed <= 0 || removed != totalCount(plan.destinationItems()) - beforeCount) {
                             yield Reply.rejected(DUMP_INVALID);
                         }
                         String message = plan.outcome() == BundleDumping.Outcome.PARTIAL
@@ -344,6 +490,38 @@ public final class GatherNetworking {
                 };
             }
         };
+    }
+
+    private static boolean canDumpAllContainer(BundleHolder holder, ItemContainerContents current, int capacity,
+                                               List<BundleDumping.Destination> targets, boolean ignoreDurability,
+                                               int beforeCount) {
+        var planned = BundleDumping.planContainer(current, capacity, targets, ignoreDurability, true);
+        if (planned.isEmpty()) {
+            return false;
+        }
+        BundleDumping.ContainerPlan allPlan = planned.get();
+        if (allPlan.outcome() != BundleDumping.Outcome.PARTIAL && allPlan.outcome() != BundleDumping.Outcome.DUMPED) {
+            return false;
+        }
+        int removed = totalCount(current) - totalCount(allPlan.contents());
+        if (removed <= 0 || removed != totalCount(allPlan.destinationItems()) - beforeCount) {
+            return false;
+        }
+        ItemStack result = holder.stack().copy();
+        result.set(DataComponents.CONTAINER, allPlan.contents());
+        return holder.accepts().test(result);
+    }
+
+    private static boolean canDumpAllSlots(List<ItemStack> beforeStorage, int expectedSize,
+                                           List<BundleDumping.Destination> targets, boolean ignoreDurability,
+                                           int beforeCount) {
+        BundleDumping.SlotsPlan allPlan = BundleDumping.planSlots(beforeStorage, targets, ignoreDurability, true);
+        if (allPlan.outcome() != BundleDumping.Outcome.PARTIAL && allPlan.outcome() != BundleDumping.Outcome.DUMPED
+                || allPlan.slots().size() != expectedSize) {
+            return false;
+        }
+        int removed = totalCount(beforeStorage) - totalCount(allPlan.slots());
+        return removed > 0 && removed == totalCount(allPlan.destinationItems()) - beforeCount;
     }
 
     private static Reply applyContainer(ServerPlayer player, BundleHolder holder, ItemContainerContents contents,

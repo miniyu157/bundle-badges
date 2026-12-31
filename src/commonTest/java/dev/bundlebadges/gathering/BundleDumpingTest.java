@@ -7,6 +7,7 @@ import dev.bundlebadges.bundle.BundleStacks;
 import dev.bundlebadges.gathering.BundleDumping.Destination;
 import dev.bundlebadges.gathering.BundleDumping.Outcome;
 import dev.bundlebadges.network.BundleDumpRequest;
+import dev.bundlebadges.network.ContainerDepositRequest;
 import io.netty.buffer.Unpooled;
 import java.util.Arrays;
 import java.util.List;
@@ -36,6 +37,7 @@ public final class BundleDumpingTest {
         respectPlacementAndCapacity();
         distinguishNoMatchAndNoSpace();
         containerAndSlotDumping();
+        dumpAll();
         requestCodec();
     }
 
@@ -169,6 +171,76 @@ public final class BundleDumpingTest {
                 "Container dump rejects contents exceeding capacity");
     }
 
+    private static void dumpAll() {
+        // Bundle dumpAll into empty slots respects slot rejection and merges repeated entries.
+        BundleContents bundle = contents(new ItemStack(Items.STONE, 20), new ItemStack(Items.DIRT, 5),
+                new ItemStack(Items.STONE, 10));
+        //? if >=26.3 {
+        var mutable = bundle.asMutable();
+        //?} else {
+        /*var mutable = new BundleContents.Mutable(bundle);
+        *///?}
+        mutable.toggleSelectedItem(0);
+        bundle = mutable.toImmutable();
+        var intoEmpty = BundleDumping.plan(bundle,
+                List.of(new Destination(ItemStack.EMPTY, item -> 0), slot(ItemStack.EMPTY), slot(ItemStack.EMPTY)),
+                true, true);
+        check(intoEmpty.outcome() == Outcome.DUMPED && intoEmpty.contents().isEmpty(),
+                "Bundle dumpAll empties into empty slots");
+        check(intoEmpty.contents().getSelectedItemIndex() == BundleContents.NO_SELECTED_ITEM_INDEX,
+                "Bundle dumpAll clears selected item");
+        check(intoEmpty.destinationItems().get(0).isEmpty(), "Bundle dumpAll respects rejecting slot");
+        same(intoEmpty.destinationItems().get(1), new ItemStack(Items.STONE, 30),
+                "Bundle dumpAll merges repeated entries in new slot");
+        same(intoEmpty.destinationItems().get(2), new ItemStack(Items.DIRT, 5),
+                "Bundle dumpAll places remaining items in next empty slot");
+
+        // Bundle dumpAll into non-empty slots tops up existing identical stacks first, reports PARTIAL when full.
+        var partial = BundleDumping.plan(contents(new ItemStack(Items.STONE, 10), new ItemStack(Items.DIRT, 4)),
+                List.of(slot(new ItemStack(Items.STONE, 60)), slot(ItemStack.EMPTY)), true, true);
+        check(partial.outcome() == Outcome.PARTIAL, "Bundle dumpAll reports PARTIAL when space runs out");
+        same(partial.destinationItems().get(0), new ItemStack(Items.STONE, 64),
+                "Bundle dumpAll tops up matching stack first");
+        same(partial.destinationItems().get(1), new ItemStack(Items.STONE, 6),
+                "Bundle dumpAll overflows into empty slot");
+        check(BundleStacks.totalCount(partial.contents()) == 4
+                        && partial.contents().items().getFirst().item().value() == Items.DIRT,
+                "Bundle dumpAll leaves unplaced item in bundle");
+
+        // Bundle dumpAll reports NO_SPACE when all destinations are full or reject placement.
+        var noSpace = BundleDumping.plan(bundle,
+                List.of(slot(new ItemStack(Items.COBBLESTONE, 64)), new Destination(ItemStack.EMPTY, item -> 0)),
+                true, true);
+        check(noSpace.outcome() == Outcome.NO_SPACE && noSpace.contents() == bundle,
+                "Bundle dumpAll reports NO_SPACE without mutating bundle");
+
+        // Container dumpAll empties to EMPTY, reports PARTIAL preserving slots, and reports NO_SPACE preserving current.
+        ItemContainerContents shulker = ItemContainerContents.fromItems(List.of(
+                ItemStack.EMPTY,
+                new ItemStack(Items.IRON_INGOT, 5),
+                new ItemStack(Items.DIRT, 3)));
+        var emptied = BundleDumping.planContainer(shulker, 9,
+                List.of(slot(ItemStack.EMPTY), slot(ItemStack.EMPTY)), true, true).orElseThrow();
+        check(emptied.outcome() == Outcome.DUMPED && emptied.contents() == ItemContainerContents.EMPTY,
+                "Container dumpAll empties to ItemContainerContents.EMPTY");
+        same(emptied.destinationItems().get(0), new ItemStack(Items.IRON_INGOT, 5),
+                "Container dumpAll places first item");
+        same(emptied.destinationItems().get(1), new ItemStack(Items.DIRT, 3),
+                "Container dumpAll places second item");
+
+        var containerPartial = BundleDumping.planContainer(shulker, 9, List.of(slot(ItemStack.EMPTY)), true, true)
+                .orElseThrow();
+        check(containerPartial.outcome() == Outcome.PARTIAL, "Container dumpAll reports PARTIAL");
+        var leftSlots = ContainerSlots.read(containerPartial.contents(), 9).orElseThrow();
+        check(leftSlots.get(1).isEmpty(), "Dumped container slot becomes empty");
+        same(leftSlots.get(2), new ItemStack(Items.DIRT, 3), "Unplaced container slot keeps its index");
+
+        var containerNoSpace = BundleDumping.planContainer(shulker, 9,
+                List.of(slot(new ItemStack(Items.COBBLESTONE, 64))), true, true).orElseThrow();
+        check(containerNoSpace.outcome() == Outcome.NO_SPACE && containerNoSpace.contents() == shulker,
+                "Container dumpAll reports NO_SPACE preserving current contents");
+    }
+
     private static void requestCodec() {
         var registry = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         var hashOps = registry.createSerializationContext(HashOps.CRC32C_INSTANCE);
@@ -181,6 +253,12 @@ public final class BundleDumpingTest {
                 var request = new BundleDumpRequest(1, 2, 3, 4, carried, hash, 1L << 35, true);
                 BundleDumpRequest.STREAM_CODEC.encode(buffer, request);
                 check(BundleDumpRequest.STREAM_CODEC.decode(buffer).equals(request), "Dump request round trip");
+                for (boolean dumpAll : List.of(false, true)) {
+                    var deposit = new ContainerDepositRequest(5, 6, 7, 8, carried, hash, 1L << 35, true, dumpAll);
+                    ContainerDepositRequest.STREAM_CODEC.encode(buffer, deposit);
+                    check(ContainerDepositRequest.STREAM_CODEC.decode(buffer).equals(deposit),
+                            "Container deposit request round trip");
+                }
             }
         } finally {
             buffer.release();
