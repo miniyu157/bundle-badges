@@ -20,7 +20,7 @@
     }
   },
   "icon": "assets/bundle_badges/icon.png",
-  "description": "Identify bundles and shulker boxes at a glance with retrievable item badges, plus sorting, gather & deposit, and tooltip enhancements.",
+  "description": "Identify bundles and shulker boxes at a glance with retrievable item badges, and make them easier to manage.",
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
